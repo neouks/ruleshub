@@ -1,0 +1,2228 @@
+swagger: "2.0"
+info:
+  title: RulesHub API
+  description: RulesHub vulnerability management system API documentation (updated to match current handlers).
+  version: "1.0.0"
+host: localhost:8081
+basePath: /
+schemes:
+  - http
+consumes:
+  - application/json
+produces:
+  - application/json
+securityDefinitions:
+  BearerAuth:
+    type: apiKey
+    name: Authorization
+    in: header
+    description: "Bearer token authentication. Example: 'Bearer {token}'"
+tags:
+  - name: Health
+    description: Health check
+  - name: Auth
+    description: Authentication operations
+  - name: Dashboard
+    description: Dashboard statistics
+  - name: POC
+    description: POC (Proof of Concept) management
+  - name: Import/Export
+    description: Import and export operations
+  - name: Fingerprint
+    description: Fingerprint rule management
+  - name: Dictionary
+    description: Dictionary management
+  - name: Task
+    description: Scan task management
+paths:
+  /ping:
+    get:
+      tags: [Health]
+      summary: Health check
+      description: Returns pong.
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: object
+            properties:
+              message:
+                type: string
+          examples:
+            application/json:
+              message: pong
+  /api/v1/login:
+    post:
+      tags: [Auth]
+      summary: User Login
+      description: Login with username and password to get JWT token.
+      consumes:
+        - application/json
+      produces:
+        - application/json
+      parameters:
+        - in: body
+          name: body
+          required: true
+          schema:
+            $ref: "#/definitions/LoginRequest"
+          x-example:
+            username: admin
+            password: password123
+      responses:
+        "200":
+          description: Login successful
+          schema:
+            $ref: "#/definitions/LoginResponse"
+          examples:
+            application/json:
+              code: 200
+              msg: success
+              data:
+                token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+        "400":
+          description: Invalid request body
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 400
+              msg: Invalid request body
+              data: "json: cannot unmarshal..."
+        "401":
+          description: Invalid credentials
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 401
+              msg: Invalid credentials
+              data: "invalid credentials"
+  /api/v1/dashboard/stats:
+    get:
+      tags: [Dashboard]
+      summary: Dashboard Statistics
+      description: Get total counts and recent stats for POCs/Fingerprints/Dictionaries.
+      security:
+        - BearerAuth: []
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: "#/definitions/DashboardStats"
+          examples:
+            application/json:
+              poc_count: 123
+              fingerprint_count: 45
+              dictionary_count: 7
+              poc_tag_stats:
+                - tag: cve
+                  count: 30
+                - tag: rce
+                  count: 12
+              poc_severity_stats:
+                - severity: critical
+                  count: 10
+                - severity: high
+                  count: 22
+              new_pocs_last_7_days: 5
+              new_fingerprints_last_7_days: 3
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 401
+              msg: Invalid or expired token
+              data: ""
+        "500":
+          description: Internal Server Error
+          schema:
+            type: object
+            properties:
+              error:
+                type: string
+          examples:
+            application/json:
+              error: "internal error"
+  /api/v1/pocs:
+    get:
+      tags: [POC]
+      summary: List POCs
+      description: List POCs with pagination, filtering and sorting.
+      security:
+        - BearerAuth: []
+      produces:
+        - application/json
+      parameters:
+        - name: page
+          in: query
+          type: integer
+          default: 1
+          description: Page number
+          x-example: 1
+        - name: page_size
+          in: query
+          type: integer
+          default: 10
+          description: Page size
+          x-example: 10
+        - name: keyword
+          in: query
+          type: string
+          description: Search keyword (searches info.name and template_id)
+          x-example: struts
+        - name: content
+          in: query
+          type: string
+          description: Search within raw YAML content (raw_content)
+          x-example: "author: admin"
+        - name: severity
+          in: query
+          type: string
+          description: Filter by severity
+          x-example: high
+        - name: tags
+          in: query
+          type: string
+          description: Filter by tags (comma separated)
+          x-example: "cve,rce"
+        - name: source
+          in: query
+          type: string
+          description: Filter by source
+          x-example: github-nuclei
+        - name: start_date
+          in: query
+          type: string
+          description: Start date (YYYY-MM-DD)
+          x-example: "2024-01-01"
+        - name: end_date
+          in: query
+          type: string
+          description: End date (YYYY-MM-DD)
+          x-example: "2024-12-31"
+        - name: sort_field
+          in: query
+          type: string
+          description: Sort field (default updated_at)
+          x-example: created_at
+        - name: sort_order
+          in: query
+          type: string
+          enum: [ascend, descend]
+          description: Sort order (AntD style)
+          x-example: descend
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: "#/definitions/POCListResponse"
+          examples:
+            application/json:
+              code: 200
+              msg: success
+              data:
+                items:
+                  - id: "64f1c2d3e4a5b6c7d8e9f012"
+                    template_id: "cve-2024-1234"
+                    info:
+                      name: "Example POC"
+                      author: "admin"
+                      severity: high
+                      description: "Example description"
+                      tags: ["cve", "rce"]
+                      reference: ["https://example.com/advisory"]
+                    raw_content: "id: cve-2024-1234\ninfo: ..."
+                    source: github-nuclei
+                    file_path: "cves/2024/cve-2024-1234.yaml"
+                    created_at: "2025-01-01T00:00:00Z"
+                    updated_at: "2025-01-02T00:00:00Z"
+                total: 1
+                page: 1
+                page_size: 10
+        "400":
+          description: Invalid query parameters
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 400
+              msg: Invalid query parameters
+              data: "invalid query parameters"
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 401
+              msg: Invalid or expired token
+              data: ""
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 500
+              msg: Failed to list POCs
+              data: "internal error"
+    post:
+      tags: [POC]
+      summary: Create POC
+      description: Create a new POC with YAML content.
+      security:
+        - BearerAuth: []
+      consumes:
+        - application/json
+      produces:
+        - application/json
+      parameters:
+        - in: body
+          name: body
+          required: true
+          schema:
+            $ref: "#/definitions/POCCreateRequest"
+          x-example:
+            content: |
+              id: cve-2024-1234
+              info:
+                name: Example POC
+                author: admin
+                severity: high
+                description: Example
+                tags: cve,rce
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: "#/definitions/POCCreatedResponse"
+          examples:
+            application/json:
+              code: 201
+              msg: created
+              data:
+                id: "64f1c2d3e4a5b6c7d8e9f012"
+                template_id: "cve-2024-1234"
+                info:
+                  name: "Example POC"
+                  author: "admin"
+                  severity: "high"
+                  description: "Example"
+                  tags: ["cve", "rce"]
+                  reference: []
+                raw_content: "id: cve-2024-1234\ninfo: ..."
+                source: "api"
+                file_path: ""
+                created_at: "2025-01-01T00:00:00Z"
+                updated_at: "2025-01-01T00:00:00Z"
+        "400":
+          description: Invalid request body
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 400
+              msg: Invalid request body
+              data: "json: cannot unmarshal..."
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 401
+              msg: Invalid or expired token
+              data: ""
+        "500":
+          description: Failed to create POC
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 500
+              msg: Failed to create POC
+              data: "missing required field: id"
+  /api/v1/pocs/{id}:
+    get:
+      tags: [POC]
+      summary: Get POC Detail
+      description: Get POC details by database ID.
+      security:
+        - BearerAuth: []
+      produces:
+        - application/json
+      parameters:
+        - name: id
+          in: path
+          required: true
+          type: string
+          description: POC MongoDB ObjectID
+          x-example: "64f1c2d3e4a5b6c7d8e9f012"
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: "#/definitions/POCResponse"
+          examples:
+            application/json:
+              code: 200
+              msg: success
+              data:
+                id: "64f1c2d3e4a5b6c7d8e9f012"
+                template_id: "cve-2024-1234"
+                info:
+                  name: "Example POC"
+                  author: "admin"
+                  severity: "high"
+                  description: "Example"
+                  tags: ["cve", "rce"]
+                  reference: []
+                raw_content: "id: cve-2024-1234\ninfo: ..."
+                source: "github-nuclei"
+                file_path: "cves/2024/cve-2024-1234.yaml"
+                created_at: "2025-01-01T00:00:00Z"
+                updated_at: "2025-01-02T00:00:00Z"
+        "404":
+          description: Not Found
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 404
+              msg: POC not found
+              data: ""
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 401
+              msg: Invalid or expired token
+              data: ""
+        "500":
+          description: Failed to get POC
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 500
+              msg: Failed to get POC
+              data: "internal error"
+    put:
+      tags: [POC]
+      summary: Update POC
+      description: Update an existing POC by database ID.
+      security:
+        - BearerAuth: []
+      consumes:
+        - application/json
+      produces:
+        - application/json
+      parameters:
+        - name: id
+          in: path
+          required: true
+          type: string
+          x-example: "64f1c2d3e4a5b6c7d8e9f012"
+        - in: body
+          name: body
+          required: true
+          schema:
+            $ref: "#/definitions/POCUpdateRequest"
+          x-example:
+            content: |
+              id: cve-2024-1234
+              info:
+                name: Example POC Updated
+                author: admin
+                severity: high
+                description: Example updated
+                tags:
+                  - cve
+                  - rce
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: "#/definitions/POCResponse"
+          examples:
+            application/json:
+              code: 200
+              msg: success
+              data:
+                id: "64f1c2d3e4a5b6c7d8e9f012"
+                template_id: "cve-2024-1234"
+                info:
+                  name: "Example POC Updated"
+                  author: "admin"
+                  severity: "high"
+                  description: "Example updated"
+                  tags: ["cve", "rce"]
+                  reference: []
+                raw_content: "id: cve-2024-1234\ninfo: ..."
+                source: "github-nuclei"
+                file_path: "cves/2024/cve-2024-1234.yaml"
+                created_at: "2025-01-01T00:00:00Z"
+                updated_at: "2025-01-03T00:00:00Z"
+        "400":
+          description: Invalid request body
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 400
+              msg: Invalid request body
+              data: "invalid request body"
+        "404":
+          description: Not Found
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 404
+              msg: POC not found
+              data: ""
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 401
+              msg: Invalid or expired token
+              data: ""
+        "500":
+          description: Failed to update POC
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 500
+              msg: Failed to update POC
+              data: "missing required field: info.name"
+    delete:
+      tags: [POC]
+      summary: Delete POC
+      description: Delete a POC by database ID.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          type: string
+          x-example: "64f1c2d3e4a5b6c7d8e9f012"
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 401
+              msg: Invalid or expired token
+              data: ""
+        "500":
+          description: Failed to delete POC
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 500
+              msg: Failed to delete POC
+              data: "internal error"
+  /api/v1/pocs/test:
+    post:
+      tags: [POC]
+      summary: Test POC
+      description: "Run POCs against targets (supports legacy single or batch M*N)."
+      security:
+        - BearerAuth: []
+      consumes:
+        - application/json
+      produces:
+        - application/json
+      parameters:
+        - in: body
+          name: body
+          required: true
+          schema:
+            $ref: "#/definitions/POCTestRequest"
+          x-examples:
+            legacy:
+              poc_id: "64f1c2d3e4a5b6c7d8e9f012"
+              target: "https://example.com"
+            batch:
+              poc_ids: ["64f1c2d3e4a5b6c7d8e9f012", "64f1c2d3e4a5b6c7d8e9f999"]
+              targets: ["https://example.com", "https://example.org"]
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: "#/definitions/POCTestResponse"
+          examples:
+            application/json:
+              code: 200
+              msg: success
+              data:
+                results:
+                  "https://example.com":
+                    "cve-2024-1234":
+                      matched: false
+                      console_output: "Scanning https://example.com"
+                      http_request: ""
+                      http_response: ""
+                      matchers: []
+                summary:
+                  targets: 1
+                  pocs: 1
+                  total: 1
+        "400":
+          description: Missing required parameters
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 400
+              msg: POC IDs and Targets are required
+              data: ""
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 401
+              msg: Invalid or expired token
+              data: ""
+        "500":
+          description: POC batch test failed
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 500
+              msg: POC batch test failed
+              data: "execution failed"
+  /api/v1/pocs/import:
+    post:
+      tags: [Import/Export]
+      summary: Import POCs
+      description: Import POCs from a ZIP file containing YAML templates. Directory structure in ZIP will be stored as file_path.
+      security:
+        - BearerAuth: []
+      consumes:
+        - multipart/form-data
+      produces:
+        - application/json
+      parameters:
+        - name: file
+          in: formData
+          required: true
+          type: file
+          description: ZIP file (.zip) containing YAML POCs
+          x-example: pocs.zip
+      responses:
+        "200":
+          description: Import completed
+          schema:
+            $ref: "#/definitions/ImportPOCsResponse"
+          examples:
+            application/json:
+              code: 200
+              msg: success
+              data:
+                message: "POCs import completed"
+                imported: 12
+                failed: 1
+                errors:
+                  - file: "cves/2024/bad.yaml"
+                    error: "missing required field: id"
+        "400":
+          description: Invalid ZIP file / upload error
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 400
+              msg: Invalid ZIP file
+              data: "zip: not a valid zip file"
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 401
+              msg: Invalid or expired token
+              data: ""
+  /api/v1/pocs/export:
+    get:
+      tags: [Import/Export]
+      summary: Export POCs
+      description: Export POCs as a ZIP. Uses stored file_path to preserve directory structure inside ZIP.
+      security:
+        - BearerAuth: []
+      produces:
+        - application/zip
+      responses:
+        "200":
+          description: ZIP archive
+          schema:
+            type: file
+          examples:
+            application/zip: "<binary zip data>"
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 401
+              msg: Invalid or expired token
+              data: ""
+        "500":
+          description: Failed to export POCs
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 500
+              msg: Failed to export POCs
+              data: "internal error"
+  /api/v1/fingerprints:
+    get:
+      tags: [Fingerprint]
+      summary: List Fingerprints
+      description: List fingerprints with pagination and keyword filter.
+      security:
+        - BearerAuth: []
+      produces:
+        - application/json
+      parameters:
+        - name: page
+          in: query
+          type: integer
+          default: 1
+          x-example: 1
+        - name: page_size
+          in: query
+          type: integer
+          default: 10
+          x-example: 10
+        - name: keyword
+          in: query
+          type: string
+          description: Search keyword for fingerprint name
+          x-example: apache
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: "#/definitions/FingerprintListResponse"
+          examples:
+            application/json:
+              code: 200
+              msg: success
+              data:
+                data:
+                  - id: "64f1c2d3e4a5b6c7d8e9f111"
+                    name: "apache-httpd"
+                    dsl: ["contains(body, 'Apache')"]
+                    tags: ["web"]
+                    path: ["/"]
+                    created_at: "2025-01-01T00:00:00Z"
+                    updated_at: "2025-01-02T00:00:00Z"
+                page: 1
+                page_size: 10
+        "400":
+          description: Invalid query parameters
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 400
+              msg: Invalid query parameters
+              data: "invalid query parameters"
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 401
+              msg: Invalid or expired token
+              data: ""
+        "500":
+          description: Failed to list fingerprints
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 500
+              msg: Failed to list fingerprints
+              data: "internal error"
+    post:
+      tags: [Fingerprint]
+      summary: Create Fingerprint
+      security:
+        - BearerAuth: []
+      consumes:
+        - application/json
+      produces:
+        - application/json
+      parameters:
+        - in: body
+          name: body
+          required: true
+          schema:
+            $ref: "#/definitions/FingerprintCreateRequest"
+          x-example:
+            name: apache-httpd
+            dsl:
+              - "contains(body, 'Apache')"
+            tags: [web]
+            path: ["/"]
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: "#/definitions/FingerprintCreatedResponse"
+          examples:
+            application/json:
+              code: 201
+              msg: created
+              data:
+                id: "64f1c2d3e4a5b6c7d8e9f111"
+                name: "apache-httpd"
+                dsl: ["contains(body, 'Apache')"]
+                tags: ["web"]
+                path: ["/"]
+                created_at: "2025-01-01T00:00:00Z"
+                updated_at: "2025-01-01T00:00:00Z"
+        "400":
+          description: Invalid request
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 400
+              msg: Invalid request body
+              data: "Key: 'Name' Error:Field validation..."
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 401
+              msg: Invalid or expired token
+              data: ""
+        "500":
+          description: Failed to create fingerprint
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 500
+              msg: Failed to create fingerprint
+              data: "duplicate key"
+  /api/v1/fingerprints/{id}:
+    get:
+      tags: [Fingerprint]
+      summary: Get Fingerprint
+      security:
+        - BearerAuth: []
+      produces:
+        - application/json
+      parameters:
+        - name: id
+          in: path
+          required: true
+          type: string
+          x-example: "64f1c2d3e4a5b6c7d8e9f111"
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: "#/definitions/FingerprintResponse"
+          examples:
+            application/json:
+              code: 200
+              msg: success
+              data:
+                id: "64f1c2d3e4a5b6c7d8e9f111"
+                name: "apache-httpd"
+                dsl: ["contains(body, 'Apache')"]
+                tags: ["web"]
+                path: ["/"]
+                created_at: "2025-01-01T00:00:00Z"
+                updated_at: "2025-01-02T00:00:00Z"
+        "404":
+          description: Not Found
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 404
+              msg: Fingerprint not found
+              data: ""
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 401
+              msg: Invalid or expired token
+              data: ""
+        "500":
+          description: Failed to get fingerprint
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 500
+              msg: Failed to get fingerprint
+              data: "internal error"
+    put:
+      tags: [Fingerprint]
+      summary: Update Fingerprint
+      security:
+        - BearerAuth: []
+      consumes:
+        - application/json
+      produces:
+        - application/json
+      parameters:
+        - name: id
+          in: path
+          required: true
+          type: string
+          x-example: "64f1c2d3e4a5b6c7d8e9f111"
+        - in: body
+          name: body
+          required: true
+          schema:
+            $ref: "#/definitions/FingerprintUpdateRequest"
+          x-example:
+            name: apache-httpd
+            dsl:
+              - "contains(body, 'Apache')"
+              - "server('Apache')"
+            tags: [web]
+            path: ["/"]
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: "#/definitions/FingerprintResponse"
+          examples:
+            application/json:
+              code: 200
+              msg: success
+              data:
+                id: "64f1c2d3e4a5b6c7d8e9f111"
+                name: "apache-httpd"
+                dsl: ["contains(body, 'Apache')", "server('Apache')"]
+                tags: ["web"]
+                path: ["/"]
+                created_at: "2025-01-01T00:00:00Z"
+                updated_at: "2025-01-03T00:00:00Z"
+        "400":
+          description: Invalid request body
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 400
+              msg: Invalid request body
+              data: "invalid request body"
+        "404":
+          description: Not Found
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 404
+              msg: Fingerprint not found
+              data: ""
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 401
+              msg: Invalid or expired token
+              data: ""
+        "500":
+          description: Failed to update fingerprint
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 500
+              msg: Failed to update fingerprint
+              data: "internal error"
+    delete:
+      tags: [Fingerprint]
+      summary: Delete Fingerprint
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          type: string
+          x-example: "64f1c2d3e4a5b6c7d8e9f111"
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 401
+              msg: Invalid or expired token
+              data: ""
+        "500":
+          description: Failed to delete fingerprint
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 500
+              msg: Failed to delete fingerprint
+              data: "internal error"
+  /api/v1/fingerprints/test:
+    post:
+      tags: [Fingerprint]
+      summary: Test Fingerprint
+      security:
+        - BearerAuth: []
+      consumes:
+        - application/json
+      produces:
+        - application/json
+      parameters:
+        - in: body
+          name: body
+          required: true
+          schema:
+            $ref: "#/definitions/FingerprintTestRequest"
+          x-example:
+            fingerprint_id: "64f1c2d3e4a5b6c7d8e9f111"
+            target: "https://example.com"
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: "#/definitions/FingerprintTestResponse"
+          examples:
+            application/json:
+              code: 200
+              msg: success
+              data:
+                result: true
+        "400":
+          description: Invalid request body
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 400
+              msg: Invalid request body
+              data: "invalid request body"
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 401
+              msg: Invalid or expired token
+              data: ""
+        "500":
+          description: Fingerprint test failed
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 500
+              msg: Fingerprint test failed
+              data: "internal error"
+  /api/v1/fingerprints/import:
+    post:
+      tags: [Import/Export]
+      summary: Import Fingerprints
+      description: Import fingerprints from YAML/JSON file.
+      security:
+        - BearerAuth: []
+      consumes:
+        - multipart/form-data
+      produces:
+        - application/json
+      parameters:
+        - name: file
+          in: formData
+          required: true
+          type: file
+          description: YAML/JSON file
+          x-example: fingerprints.yaml
+      responses:
+        "200":
+          description: Imported
+          schema:
+            $ref: "#/definitions/ImportFingerprintsResponse"
+          examples:
+            application/json:
+              code: 200
+              msg: success
+              data:
+                imported_count: 50
+        "400":
+          description: Invalid file format (YAML/JSON dict or list required)
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 400
+              msg: Invalid file format (YAML/JSON dict or list required)
+              data: "invalid file format"
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 401
+              msg: Invalid or expired token
+              data: ""
+  /api/v1/fingerprints/export:
+    get:
+      tags: [Import/Export]
+      summary: Export Fingerprints
+      description: Export fingerprints as JSON array (no response wrapper).
+      security:
+        - BearerAuth: []
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: array
+            items:
+              $ref: "#/definitions/Fingerprint"
+          examples:
+            application/json:
+              - id: "64f1c2d3e4a5b6c7d8e9f111"
+                name: "apache-httpd"
+                dsl: ["contains(body, 'Apache')"]
+                tags: ["web"]
+                path: ["/"]
+                created_at: "2025-01-01T00:00:00Z"
+                updated_at: "2025-01-02T00:00:00Z"
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 401
+              msg: Invalid or expired token
+              data: ""
+        "500":
+          description: Failed to export Fingerprints
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 500
+              msg: Failed to export Fingerprints
+              data: "internal error"
+  /api/v1/dictionaries:
+    get:
+      tags: [Dictionary]
+      summary: List Dictionaries
+      security:
+        - BearerAuth: []
+      produces:
+        - application/json
+      parameters:
+        - name: page
+          in: query
+          type: integer
+          default: 1
+          x-example: 1
+        - name: page_size
+          in: query
+          type: integer
+          default: 10
+          x-example: 10
+        - name: keyword
+          in: query
+          type: string
+          x-example: password
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: "#/definitions/DictionaryListResponse"
+          examples:
+            application/json:
+              code: 200
+              msg: success
+              data:
+                data:
+                  - id: "64f1c2d3e4a5b6c7d8e9d222"
+                    name: "common-passwords"
+                    type: "password"
+                    content: ["admin", "admin123"]
+                    count: 2
+                    description: "Common passwords"
+                    created_at: "2025-01-01T00:00:00Z"
+                    updated_at: "2025-01-02T00:00:00Z"
+                page: 1
+                page_size: 10
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 401
+              msg: Invalid or expired token
+              data: ""
+        "500":
+          description: Failed to list dictionaries
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 500
+              msg: Failed to list dictionaries
+              data: "internal error"
+    post:
+      tags: [Dictionary]
+      summary: Create Dictionary
+      security:
+        - BearerAuth: []
+      consumes:
+        - application/json
+      produces:
+        - application/json
+      parameters:
+        - in: body
+          name: body
+          required: true
+          schema:
+            $ref: "#/definitions/DictionaryCreateRequest"
+          x-example:
+            name: common-passwords
+            type: password
+            description: Common passwords
+            content:
+              - admin
+              - admin123
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: "#/definitions/DictionaryCreatedResponse"
+          examples:
+            application/json:
+              code: 201
+              msg: created
+              data:
+                id: "64f1c2d3e4a5b6c7d8e9d222"
+                name: "common-passwords"
+                type: "password"
+                content: ["admin", "admin123"]
+                count: 2
+                description: "Common passwords"
+                created_at: "2025-01-01T00:00:00Z"
+                updated_at: "2025-01-01T00:00:00Z"
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 401
+              msg: Invalid or expired token
+              data: ""
+        "500":
+          description: Failed to create dictionary
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 500
+              msg: Failed to create dictionary
+              data: "internal error"
+  /api/v1/dictionaries/{id}:
+    get:
+      tags: [Dictionary]
+      summary: Get Dictionary
+      security:
+        - BearerAuth: []
+      produces:
+        - application/json
+      parameters:
+        - name: id
+          in: path
+          required: true
+          type: string
+          x-example: "64f1c2d3e4a5b6c7d8e9d222"
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: "#/definitions/DictionaryResponse"
+          examples:
+            application/json:
+              code: 200
+              msg: success
+              data:
+                id: "64f1c2d3e4a5b6c7d8e9d222"
+                name: "common-passwords"
+                type: "password"
+                content: ["admin", "admin123"]
+                count: 2
+                description: "Common passwords"
+                created_at: "2025-01-01T00:00:00Z"
+                updated_at: "2025-01-02T00:00:00Z"
+        "404":
+          description: Not Found
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 404
+              msg: Dictionary not found
+              data: ""
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 401
+              msg: Invalid or expired token
+              data: ""
+        "500":
+          description: Failed to get dictionary
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 500
+              msg: Failed to get dictionary
+              data: "internal error"
+    put:
+      tags: [Dictionary]
+      summary: Update Dictionary
+      security:
+        - BearerAuth: []
+      consumes:
+        - application/json
+      produces:
+        - application/json
+      parameters:
+        - name: id
+          in: path
+          required: true
+          type: string
+          x-example: "64f1c2d3e4a5b6c7d8e9d222"
+        - in: body
+          name: body
+          required: true
+          schema:
+            $ref: "#/definitions/DictionaryUpdateRequest"
+          x-example:
+            name: common-passwords
+            type: password
+            description: Updated
+            content:
+              - admin
+              - admin123
+              - root
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: "#/definitions/DictionaryResponse"
+          examples:
+            application/json:
+              code: 200
+              msg: success
+              data:
+                id: "64f1c2d3e4a5b6c7d8e9d222"
+                name: "common-passwords"
+                type: "password"
+                content: ["admin", "admin123", "root"]
+                count: 3
+                description: "Updated"
+                created_at: "2025-01-01T00:00:00Z"
+                updated_at: "2025-01-03T00:00:00Z"
+        "400":
+          description: Invalid request body
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 400
+              msg: Invalid request body
+              data: "invalid request body"
+        "404":
+          description: Not Found
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 404
+              msg: Dictionary not found
+              data: ""
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 401
+              msg: Invalid or expired token
+              data: ""
+        "500":
+          description: Failed to update dictionary
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 500
+              msg: Failed to update dictionary
+              data: "internal error"
+    delete:
+      tags: [Dictionary]
+      summary: Delete Dictionary
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          type: string
+          x-example: "64f1c2d3e4a5b6c7d8e9d222"
+      responses:
+        "204":
+          description: No Content
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 401
+              msg: Invalid or expired token
+              data: ""
+        "500":
+          description: Failed to delete dictionary
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 500
+              msg: Failed to delete dictionary
+              data: "internal error"
+  /api/v1/dictionaries/import:
+    post:
+      tags: [Import/Export]
+      summary: Import Dictionaries
+      description: "Import dictionary from a text file (one entry per line). Optional form fields: name/type/description."
+      security:
+        - BearerAuth: []
+      consumes:
+        - multipart/form-data
+      produces:
+        - application/json
+      parameters:
+        - name: file
+          in: formData
+          required: true
+          type: file
+          description: Text file
+          x-example: passwords.txt
+        - name: name
+          in: formData
+          required: false
+          type: string
+          description: Dictionary name
+          x-example: Imported Dictionary
+        - name: type
+          in: formData
+          required: false
+          type: string
+          description: Dictionary type
+          x-example: general
+        - name: description
+          in: formData
+          required: false
+          type: string
+          description: Dictionary description
+          x-example: Imported from file
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: "#/definitions/DictionaryCreatedResponse"
+          examples:
+            application/json:
+              code: 201
+              msg: created
+              data:
+                id: "64f1c2d3e4a5b6c7d8e9d333"
+                name: "Imported Dictionary"
+                type: "general"
+                content: ["admin", "root"]
+                count: 2
+                description: "Imported from file"
+                created_at: "2025-01-01T00:00:00Z"
+                updated_at: "2025-01-01T00:00:00Z"
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 401
+              msg: Invalid or expired token
+              data: ""
+        "500":
+          description: Failed to import dictionary
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 500
+              msg: Failed to import dictionary
+              data: "internal error"
+  /api/v1/dictionaries/export:
+    get:
+      tags: [Import/Export]
+      summary: Export Dictionaries
+      description: Export dictionaries as JSON array (no response wrapper).
+      security:
+        - BearerAuth: []
+      produces:
+        - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: array
+            items:
+              $ref: "#/definitions/Dictionary"
+          examples:
+            application/json:
+              - id: "64f1c2d3e4a5b6c7d8e9d222"
+                name: "common-passwords"
+                type: "password"
+                content: ["admin", "admin123"]
+                count: 2
+                description: "Common passwords"
+                created_at: "2025-01-01T00:00:00Z"
+                updated_at: "2025-01-02T00:00:00Z"
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 401
+              msg: Invalid or expired token
+              data: ""
+        "500":
+          description: Failed to export Dictionaries
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 500
+              msg: Failed to export Dictionaries
+              data: "internal error"
+  /api/v1/scans:
+    post:
+      tags: [Task]
+      summary: Create Scan Task
+      description: Create an async scan task (stored in DB, queued in Redis).
+      security:
+        - BearerAuth: []
+      consumes:
+        - application/json
+      produces:
+        - application/json
+      parameters:
+        - in: body
+          name: body
+          required: true
+          schema:
+            $ref: "#/definitions/TaskCreateRequest"
+          x-example:
+            type: poc
+            rule_id: "64f1c2d3e4a5b6c7d8e9f012"
+            target: "https://example.com"
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: "#/definitions/TaskCreatedResponse"
+          examples:
+            application/json:
+              code: 201
+              msg: created
+              data:
+                task_id: "64f1c2d3e4a5b6c7d8e9t999"
+                status: pending
+        "400":
+          description: Invalid request
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 400
+              msg: Invalid request body
+              data: "Key: 'Type' Error:Field validation..."
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 401
+              msg: Invalid or expired token
+              data: ""
+        "500":
+          description: Failed to create task
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 500
+              msg: Failed to create task
+              data: "failed to queue task"
+  /api/v1/scans/{id}:
+    get:
+      tags: [Task]
+      summary: Get Scan Task
+      security:
+        - BearerAuth: []
+      produces:
+        - application/json
+      parameters:
+        - name: id
+          in: path
+          required: true
+          type: string
+          x-example: "64f1c2d3e4a5b6c7d8e9t999"
+      responses:
+        "200":
+          description: Success
+          schema:
+            $ref: "#/definitions/TaskResponse"
+          examples:
+            application/json:
+              code: 200
+              msg: success
+              data:
+                id: "64f1c2d3e4a5b6c7d8e9t999"
+                type: poc
+                target: "https://example.com"
+                rule_id: "64f1c2d3e4a5b6c7d8e9f012"
+                status: completed
+                result: "{\"matched\":false}"
+                created_at: "2025-01-01T00:00:00Z"
+                updated_at: "2025-01-01T00:01:00Z"
+        "404":
+          description: Not Found
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 404
+              msg: Task not found
+              data: ""
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 401
+              msg: Invalid or expired token
+              data: ""
+        "500":
+          description: Failed to get task
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 500
+              msg: Failed to get task
+              data: "internal error"
+definitions:
+  ErrorResponse:
+    type: object
+    properties:
+      code:
+        type: integer
+      msg:
+        type: string
+      data:
+        type: string
+  LoginRequest:
+    type: object
+    required: [username, password]
+    properties:
+      username:
+        type: string
+        example: admin
+      password:
+        type: string
+        example: password123
+  LoginResponse:
+    type: object
+    properties:
+      code:
+        type: integer
+        example: 200
+      msg:
+        type: string
+        example: success
+      data:
+        type: object
+        properties:
+          token:
+            type: string
+            example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+  TagStats:
+    type: object
+    properties:
+      tag:
+        type: string
+      count:
+        type: integer
+  SeverityStats:
+    type: object
+    properties:
+      severity:
+        type: string
+      count:
+        type: integer
+  DashboardStats:
+    type: object
+    properties:
+      poc_count:
+        type: integer
+        format: int64
+      fingerprint_count:
+        type: integer
+        format: int64
+      dictionary_count:
+        type: integer
+        format: int64
+      poc_tag_stats:
+        type: array
+        items:
+          $ref: "#/definitions/TagStats"
+      poc_severity_stats:
+        type: array
+        items:
+          $ref: "#/definitions/SeverityStats"
+      new_pocs_last_7_days:
+        type: integer
+        format: int64
+      new_fingerprints_last_7_days:
+        type: integer
+        format: int64
+  POCInfo:
+    type: object
+    properties:
+      name:
+        type: string
+      author:
+        type: string
+      severity:
+        type: string
+      description:
+        type: string
+      tags:
+        type: array
+        items:
+          type: string
+      reference:
+        type: array
+        items:
+          type: string
+  POC:
+    type: object
+    properties:
+      id:
+        type: string
+        description: MongoDB ObjectID (hex)
+      template_id:
+        type: string
+      info:
+        $ref: "#/definitions/POCInfo"
+      raw_content:
+        type: string
+      source:
+        type: string
+      file_path:
+        type: string
+      created_at:
+        type: string
+        format: date-time
+      updated_at:
+        type: string
+        format: date-time
+  POCCreateRequest:
+    type: object
+    required: [content]
+    properties:
+      content:
+        type: string
+        description: Full YAML content
+  POCUpdateRequest:
+    type: object
+    required: [content]
+    properties:
+      content:
+        type: string
+        description: Full YAML content
+  POCListData:
+    type: object
+    properties:
+      items:
+        type: array
+        items:
+          $ref: "#/definitions/POC"
+      total:
+        type: integer
+        format: int64
+      page:
+        type: integer
+        format: int64
+      page_size:
+        type: integer
+        format: int64
+  POCListResponse:
+    type: object
+    properties:
+      code:
+        type: integer
+      msg:
+        type: string
+      data:
+        $ref: "#/definitions/POCListData"
+  POCResponse:
+    type: object
+    properties:
+      code:
+        type: integer
+      msg:
+        type: string
+      data:
+        $ref: "#/definitions/POC"
+  POCCreatedResponse:
+    type: object
+    properties:
+      code:
+        type: integer
+        example: 201
+      msg:
+        type: string
+        example: created
+      data:
+        $ref: "#/definitions/POC"
+  POCScanResult:
+    type: object
+    properties:
+      http_request:
+        type: string
+      http_response:
+        type: string
+      matchers:
+        type: array
+        items:
+          type: string
+      matched:
+        type: boolean
+      console_output:
+        type: string
+  POCTestRequest:
+    type: object
+    description: Supports legacy single or batch.
+    properties:
+      poc_id:
+        type: string
+        description: Legacy single POC ID
+      target:
+        type: string
+        description: Legacy single target
+      poc_ids:
+        type: array
+        items:
+          type: string
+        description: Batch POC IDs
+      targets:
+        type: array
+        items:
+          type: string
+        description: Batch targets
+  POCTestResponse:
+    type: object
+    properties:
+      code:
+        type: integer
+      msg:
+        type: string
+      data:
+        type: object
+        properties:
+          results:
+            type: object
+            additionalProperties:
+              type: object
+              additionalProperties:
+                $ref: "#/definitions/POCScanResult"
+          summary:
+            type: object
+            properties:
+              targets:
+                type: integer
+              pocs:
+                type: integer
+              total:
+                type: integer
+  ImportPOCsResponse:
+    type: object
+    properties:
+      code:
+        type: integer
+      msg:
+        type: string
+      data:
+        type: object
+        properties:
+          message:
+            type: string
+          imported:
+            type: integer
+          failed:
+            type: integer
+          errors:
+            type: array
+            items:
+              type: object
+              properties:
+                file:
+                  type: string
+                error:
+                  type: string
+  Fingerprint:
+    type: object
+    properties:
+      id:
+        type: string
+      name:
+        type: string
+      dsl:
+        type: array
+        items:
+          type: string
+      tags:
+        type: array
+        items:
+          type: string
+      path:
+        type: array
+        items:
+          type: string
+      created_at:
+        type: string
+        format: date-time
+      updated_at:
+        type: string
+        format: date-time
+  FingerprintCreateRequest:
+    type: object
+    required: [name, dsl]
+    properties:
+      name:
+        type: string
+      dsl:
+        type: array
+        items:
+          type: string
+      tags:
+        type: array
+        items:
+          type: string
+      path:
+        type: array
+        items:
+          type: string
+  FingerprintUpdateRequest:
+    type: object
+    properties:
+      name:
+        type: string
+      dsl:
+        type: array
+        items:
+          type: string
+      tags:
+        type: array
+        items:
+          type: string
+      path:
+        type: array
+        items:
+          type: string
+  FingerprintListResponse:
+    type: object
+    properties:
+      code:
+        type: integer
+      msg:
+        type: string
+      data:
+        type: object
+        properties:
+          data:
+            type: array
+            items:
+              $ref: "#/definitions/Fingerprint"
+          page:
+            type: integer
+            format: int64
+          page_size:
+            type: integer
+            format: int64
+  FingerprintResponse:
+    type: object
+    properties:
+      code:
+        type: integer
+      msg:
+        type: string
+      data:
+        $ref: "#/definitions/Fingerprint"
+  FingerprintCreatedResponse:
+    type: object
+    properties:
+      code:
+        type: integer
+        example: 201
+      msg:
+        type: string
+        example: created
+      data:
+        $ref: "#/definitions/Fingerprint"
+  FingerprintTestRequest:
+    type: object
+    required: [fingerprint_id, target]
+    properties:
+      fingerprint_id:
+        type: string
+      target:
+        type: string
+  FingerprintTestResponse:
+    type: object
+    properties:
+      code:
+        type: integer
+      msg:
+        type: string
+      data:
+        type: object
+        properties:
+          result:
+            type: boolean
+  ImportFingerprintsResponse:
+    type: object
+    properties:
+      code:
+        type: integer
+      msg:
+        type: string
+      data:
+        type: object
+        properties:
+          imported_count:
+            type: integer
+  Dictionary:
+    type: object
+    properties:
+      id:
+        type: string
+      name:
+        type: string
+      type:
+        type: string
+      content:
+        type: array
+        items:
+          type: string
+      count:
+        type: integer
+      description:
+        type: string
+      created_at:
+        type: string
+        format: date-time
+      updated_at:
+        type: string
+        format: date-time
+  DictionaryCreateRequest:
+    type: object
+    required: [name, type, content]
+    properties:
+      name:
+        type: string
+      type:
+        type: string
+      description:
+        type: string
+      content:
+        type: array
+        items:
+          type: string
+  DictionaryUpdateRequest:
+    type: object
+    required: [name, type, content]
+    properties:
+      name:
+        type: string
+      type:
+        type: string
+      description:
+        type: string
+      content:
+        type: array
+        items:
+          type: string
+  DictionaryListResponse:
+    type: object
+    properties:
+      code:
+        type: integer
+      msg:
+        type: string
+      data:
+        type: object
+        properties:
+          data:
+            type: array
+            items:
+              $ref: "#/definitions/Dictionary"
+          page:
+            type: integer
+            format: int64
+          page_size:
+            type: integer
+            format: int64
+  DictionaryResponse:
+    type: object
+    properties:
+      code:
+        type: integer
+      msg:
+        type: string
+      data:
+        $ref: "#/definitions/Dictionary"
+  DictionaryCreatedResponse:
+    type: object
+    properties:
+      code:
+        type: integer
+        example: 201
+      msg:
+        type: string
+        example: created
+      data:
+        $ref: "#/definitions/Dictionary"
+  Task:
+    type: object
+    properties:
+      id:
+        type: string
+      type:
+        type: string
+        enum: [poc, fingerprint]
+      target:
+        type: string
+      rule_id:
+        type: string
+      status:
+        type: string
+        enum: [pending, running, completed, failed]
+      result:
+        type: string
+      error:
+        type: string
+      created_at:
+        type: string
+        format: date-time
+      updated_at:
+        type: string
+        format: date-time
+  TaskCreateRequest:
+    type: object
+    required: [type, rule_id, target]
+    properties:
+      type:
+        type: string
+        enum: [poc, fingerprint]
+      rule_id:
+        type: string
+      target:
+        type: string
+  TaskCreatedResponse:
+    type: object
+    properties:
+      code:
+        type: integer
+        example: 201
+      msg:
+        type: string
+        example: created
+      data:
+        type: object
+        properties:
+          task_id:
+            type: string
+          status:
+            type: string
+  TaskResponse:
+    type: object
+    properties:
+      code:
+        type: integer
+      msg:
+        type: string
+      data:
+        $ref: "#/definitions/Task"

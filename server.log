@@ -1,0 +1,35 @@
+{"time":"2025-12-15T14:00:27.79687+08:00","level":"INFO","msg":"Connected to MongoDB"}
+[GIN-debug] [WARNING] Running in "debug" mode. Switch to "release" mode in production.
+ - using env:	export GIN_MODE=release
+ - using code:	gin.SetMode(gin.ReleaseMode)
+
+[GIN-debug] GET    /ping                     --> ruleshub/internal/api.SetupRouter.func1 (4 handlers)
+[GIN-debug] POST   /api/v1/login             --> ruleshub/internal/api/handler.(*AuthHandler).Login-fm (4 handlers)
+[GIN-debug] GET    /api/v1/dashboard/stats   --> ruleshub/internal/api/handler.(*DashboardHandler).Stats-fm (5 handlers)
+[GIN-debug] GET    /api/v1/pocs              --> ruleshub/internal/api/handler.(*POCHandler).List-fm (5 handlers)
+[GIN-debug] POST   /api/v1/pocs              --> ruleshub/internal/api/handler.(*POCHandler).Create-fm (5 handlers)
+[GIN-debug] GET    /api/v1/pocs/:id          --> ruleshub/internal/api/handler.(*POCHandler).Get-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/pocs/:id          --> ruleshub/internal/api/handler.(*POCHandler).Update-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/pocs/:id          --> ruleshub/internal/api/handler.(*POCHandler).Delete-fm (5 handlers)
+[GIN-debug] POST   /api/v1/pocs/test         --> ruleshub/internal/api/handler.(*POCHandler).Test-fm (5 handlers)
+[GIN-debug] GET    /api/v1/fingerprints      --> ruleshub/internal/api/handler.(*FingerprintHandler).List-fm (5 handlers)
+[GIN-debug] POST   /api/v1/fingerprints      --> ruleshub/internal/api/handler.(*FingerprintHandler).Create-fm (5 handlers)
+[GIN-debug] GET    /api/v1/fingerprints/:id  --> ruleshub/internal/api/handler.(*FingerprintHandler).Get-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/fingerprints/:id  --> ruleshub/internal/api/handler.(*FingerprintHandler).Update-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/fingerprints/:id  --> ruleshub/internal/api/handler.(*FingerprintHandler).Delete-fm (5 handlers)
+[GIN-debug] POST   /api/v1/fingerprints/test --> ruleshub/internal/api/handler.(*FingerprintHandler).Test-fm (5 handlers)
+[GIN-debug] GET    /api/v1/dictionaries      --> ruleshub/internal/api/handler.(*DictionaryHandler).List-fm (5 handlers)
+[GIN-debug] POST   /api/v1/dictionaries      --> ruleshub/internal/api/handler.(*DictionaryHandler).Create-fm (5 handlers)
+[GIN-debug] GET    /api/v1/dictionaries/:id  --> ruleshub/internal/api/handler.(*DictionaryHandler).Get-fm (5 handlers)
+[GIN-debug] PUT    /api/v1/dictionaries/:id  --> ruleshub/internal/api/handler.(*DictionaryHandler).Update-fm (5 handlers)
+[GIN-debug] DELETE /api/v1/dictionaries/:id  --> ruleshub/internal/api/handler.(*DictionaryHandler).Delete-fm (5 handlers)
+[GIN-debug] POST   /api/v1/scans             --> ruleshub/internal/api/handler.(*TaskHandler).Create-fm (5 handlers)
+[GIN-debug] GET    /api/v1/scans/:id         --> ruleshub/internal/api/handler.(*TaskHandler).Get-fm (5 handlers)
+{"time":"2025-12-15T14:00:27.797648+08:00","level":"INFO","msg":"Starting server","addr":":8081"}
+[GIN-debug] [WARNING] You trusted all proxies, this is NOT safe. We recommend you to set a value.
+Please check https://github.com/gin-gonic/gin/blob/master/docs/doc.md#dont-trust-all-proxies for details.
+[GIN-debug] Listening and serving HTTP on :8081
+{"time":"2025-12-15T14:00:27.934336+08:00","level":"INFO","msg":"Request processed","method":"GET","path":"/api/v1/dictionaries?page_size=20","status":401,"latency":283250,"client_ip":"::1"}
+{"time":"2025-12-15T14:00:29.848323+08:00","level":"INFO","msg":"Request processed","method":"GET","path":"/api/v1/pocs","status":401,"latency":1714375,"client_ip":"::1"}
+{"time":"2025-12-15T14:00:29.851664+08:00","level":"INFO","msg":"Request processed","method":"POST","path":"/api/v1/login","status":200,"latency":1966083,"client_ip":"::1"}
+{"time":"2025-12-15T14:00:29.857754+08:00","level":"INFO","msg":"Request processed","method":"GET","path":"/api/v1/pocs","status":200,"latency":4568292,"client_ip":"::1"}

@@ -1,0 +1,4676 @@
+{
+  "basePath": "/",
+  "consumes": [
+    "application/json"
+  ],
+  "definitions": {
+    "DashboardStats": {
+      "properties": {
+        "dictionary_count": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "fingerprint_count": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "new_fingerprints_last_7_days": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "new_pocs_last_7_days": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "poc_count": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "poc_severity_stats": {
+          "items": {
+            "$ref": "#/definitions/SeverityStats"
+          },
+          "type": "array"
+        },
+        "poc_tag_stats": {
+          "items": {
+            "$ref": "#/definitions/TagStats"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "Dictionary": {
+      "properties": {
+        "content": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "count": {
+          "type": "integer"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "content_text": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "DictionaryCreateRequest": {
+      "properties": {
+        "content": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "description": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "description": "Backward-compatible alias of category"
+        },
+        "category": {
+          "type": "string",
+          "description": "Preferred category field"
+        },
+        "content_text": {
+          "type": "string",
+          "description": "Preferred plain-text dictionary content; one item per line"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "DictionaryCreatedResponse": {
+      "properties": {
+        "code": {
+          "example": 201,
+          "type": "integer"
+        },
+        "data": {
+          "$ref": "#/definitions/Dictionary"
+        },
+        "msg": {
+          "example": "created",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "DictionaryListResponse": {
+      "properties": {
+        "code": {
+          "type": "integer"
+        },
+        "data": {
+          "properties": {
+            "data": {
+              "items": {
+                "$ref": "#/definitions/Dictionary"
+              },
+              "type": "array"
+            },
+            "page": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "page_size": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "msg": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "DictionaryResponse": {
+      "properties": {
+        "code": {
+          "type": "integer"
+        },
+        "data": {
+          "$ref": "#/definitions/Dictionary"
+        },
+        "msg": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "DictionaryUpdateRequest": {
+      "properties": {
+        "content": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "description": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "description": "Backward-compatible alias of category"
+        },
+        "category": {
+          "type": "string",
+          "description": "Preferred category field"
+        },
+        "content_text": {
+          "type": "string",
+          "description": "Preferred plain-text dictionary content; one item per line"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "ErrorResponse": {
+      "properties": {
+        "code": {
+          "type": "integer"
+        },
+        "data": {
+          "type": "string"
+        },
+        "msg": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Fingerprint": {
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "dsl": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "FingerprintCreateRequest": {
+      "properties": {
+        "dsl": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "dsl"
+      ],
+      "type": "object"
+    },
+    "FingerprintCreatedResponse": {
+      "properties": {
+        "code": {
+          "example": 201,
+          "type": "integer"
+        },
+        "data": {
+          "$ref": "#/definitions/Fingerprint"
+        },
+        "msg": {
+          "example": "created",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "FingerprintListResponse": {
+      "properties": {
+        "code": {
+          "type": "integer"
+        },
+        "data": {
+          "properties": {
+            "data": {
+              "items": {
+                "$ref": "#/definitions/Fingerprint"
+              },
+              "type": "array"
+            },
+            "page": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "page_size": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "msg": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "FingerprintResponse": {
+      "properties": {
+        "code": {
+          "type": "integer"
+        },
+        "data": {
+          "$ref": "#/definitions/Fingerprint"
+        },
+        "msg": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "FingerprintTestRequest": {
+      "properties": {
+        "fingerprint_id": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "fingerprint_id",
+        "target"
+      ],
+      "type": "object"
+    },
+    "FingerprintTestResponse": {
+      "properties": {
+        "code": {
+          "type": "integer"
+        },
+        "data": {
+          "properties": {
+            "result": {
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        },
+        "msg": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "FingerprintUpdateRequest": {
+      "properties": {
+        "dsl": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        },
+        "path": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "ImportFingerprintsResponse": {
+      "properties": {
+        "code": {
+          "type": "integer"
+        },
+        "data": {
+          "properties": {
+            "imported_count": {
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "msg": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "ImportPOCsResponse": {
+      "properties": {
+        "code": {
+          "type": "integer"
+        },
+        "data": {
+          "properties": {
+            "errors": {
+              "items": {
+                "properties": {
+                  "error": {
+                    "type": "string"
+                  },
+                  "file": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "failed": {
+              "type": "integer"
+            },
+            "imported": {
+              "type": "integer"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "msg": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "LoginRequest": {
+      "properties": {
+        "password": {
+          "example": "password123",
+          "type": "string"
+        },
+        "username": {
+          "example": "admin",
+          "type": "string"
+        }
+      },
+      "required": [
+        "username",
+        "password"
+      ],
+      "type": "object"
+    },
+    "LoginResponse": {
+      "properties": {
+        "code": {
+          "example": 200,
+          "type": "integer"
+        },
+        "data": {
+          "properties": {
+            "token": {
+              "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "msg": {
+          "example": "success",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "POC": {
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "file_path": {
+          "type": "string"
+        },
+        "id": {
+          "description": "MongoDB ObjectID (hex)",
+          "type": "string"
+        },
+        "info": {
+          "$ref": "#/definitions/POCInfo"
+        },
+        "raw_content": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "template_id": {
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "POCCreateRequest": {
+      "properties": {
+        "content": {
+          "description": "Full YAML content",
+          "type": "string"
+        }
+      },
+      "required": [
+        "content"
+      ],
+      "type": "object"
+    },
+    "POCCreatedResponse": {
+      "properties": {
+        "code": {
+          "example": 201,
+          "type": "integer"
+        },
+        "data": {
+          "$ref": "#/definitions/POC"
+        },
+        "msg": {
+          "example": "created",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "POCInfo": {
+      "properties": {
+        "author": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "reference": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "severity": {
+          "type": "string"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "POCListData": {
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/definitions/POC"
+          },
+          "type": "array"
+        },
+        "page": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "page_size": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "total": {
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "POCListResponse": {
+      "properties": {
+        "code": {
+          "type": "integer"
+        },
+        "data": {
+          "$ref": "#/definitions/POCListData"
+        },
+        "msg": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "POCResponse": {
+      "properties": {
+        "code": {
+          "type": "integer"
+        },
+        "data": {
+          "$ref": "#/definitions/POC"
+        },
+        "msg": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "POCScanResult": {
+      "properties": {
+        "console_output": {
+          "type": "string"
+        },
+        "http_request": {
+          "type": "string"
+        },
+        "http_response": {
+          "type": "string"
+        },
+        "matched": {
+          "type": "boolean"
+        },
+        "matchers": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "POCTestRequest": {
+      "description": "Supports legacy single or batch.",
+      "properties": {
+        "poc_id": {
+          "description": "Legacy single POC ID",
+          "type": "string"
+        },
+        "poc_ids": {
+          "description": "Batch POC IDs",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "target": {
+          "description": "Legacy single target",
+          "type": "string"
+        },
+        "targets": {
+          "description": "Batch targets",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "POCTestResponse": {
+      "properties": {
+        "code": {
+          "type": "integer"
+        },
+        "data": {
+          "properties": {
+            "results": {
+              "additionalProperties": {
+                "additionalProperties": {
+                  "$ref": "#/definitions/POCScanResult"
+                },
+                "type": "object"
+              },
+              "type": "object"
+            },
+            "summary": {
+              "properties": {
+                "pocs": {
+                  "type": "integer"
+                },
+                "targets": {
+                  "type": "integer"
+                },
+                "total": {
+                  "type": "integer"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "type": "object"
+        },
+        "msg": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "POCUpdateRequest": {
+      "properties": {
+        "content": {
+          "description": "Full YAML content",
+          "type": "string"
+        }
+      },
+      "required": [
+        "content"
+      ],
+      "type": "object"
+    },
+    "SeverityStats": {
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "severity": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "TagStats": {
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "tag": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "Task": {
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "result": {
+          "type": "string"
+        },
+        "rule_id": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "running",
+            "completed",
+            "failed"
+          ],
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "poc",
+            "fingerprint"
+          ],
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "TaskCreateRequest": {
+      "properties": {
+        "rule_id": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "poc",
+            "fingerprint"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "rule_id",
+        "target"
+      ],
+      "type": "object"
+    },
+    "TaskCreatedResponse": {
+      "properties": {
+        "code": {
+          "example": 201,
+          "type": "integer"
+        },
+        "data": {
+          "properties": {
+            "status": {
+              "type": "string"
+            },
+            "task_id": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "msg": {
+          "example": "created",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "TaskResponse": {
+      "properties": {
+        "code": {
+          "type": "integer"
+        },
+        "data": {
+          "$ref": "#/definitions/Task"
+        },
+        "msg": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "POCCategory": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "POCCategoryCreateRequest": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "POCCategoryCreateResponse": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer"
+        },
+        "msg": {
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "created": {
+              "type": "boolean"
+            },
+            "item": {
+              "$ref": "#/definitions/POCCategory"
+            }
+          }
+        }
+      }
+    },
+    "POCCategoryListResponse": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer"
+        },
+        "msg": {
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "total": {
+              "type": "integer"
+            }
+          }
+        }
+      }
+    },
+    "POCCategoryUpdateRequest": {
+      "type": "object",
+      "required": [
+        "old_path",
+        "new_path"
+      ],
+      "properties": {
+        "old_path": {
+          "type": "string"
+        },
+        "new_path": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "old_category": {
+          "type": "string"
+        },
+        "new_category": {
+          "type": "string"
+        }
+      }
+    },
+    "POCCategoryUpdateResponse": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer"
+        },
+        "msg": {
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "old_path": {
+              "type": "string"
+            },
+            "new_path": {
+              "type": "string"
+            },
+            "updated_pocs": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "deleted_categories": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
+      }
+    },
+    "POCCategoryDeleteRequest": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "POCCategoryDeleteResponse": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer"
+        },
+        "msg": {
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "updated_pocs": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "deleted_categories": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
+      }
+    },
+    "DictionaryCategory": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "DictionaryCategoryCreateRequest": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        }
+      }
+    },
+    "DictionaryCategoryCreateResponse": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer"
+        },
+        "msg": {
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "created": {
+              "type": "boolean"
+            },
+            "item": {
+              "$ref": "#/definitions/DictionaryCategory"
+            }
+          }
+        }
+      }
+    },
+    "DictionaryCategoryUpdateRequest": {
+      "type": "object",
+      "required": [
+        "old_name",
+        "new_name"
+      ],
+      "properties": {
+        "old_name": {
+          "type": "string"
+        },
+        "new_name": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "old_category": {
+          "type": "string"
+        },
+        "new_category": {
+          "type": "string"
+        },
+        "old_type": {
+          "type": "string"
+        },
+        "new_type": {
+          "type": "string"
+        }
+      }
+    },
+    "DictionaryCategoryUpdateResponse": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer"
+        },
+        "msg": {
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "old_name": {
+              "type": "string"
+            },
+            "new_name": {
+              "type": "string"
+            },
+            "updated_dictionaries": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
+      }
+    },
+    "DictionaryCategoryDeleteRequest": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        }
+      }
+    },
+    "DictionaryCategoryDeleteResponse": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer"
+        },
+        "msg": {
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "deleted": {
+              "type": "boolean"
+            },
+            "name": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "DictionaryCategoryListResponse": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer"
+        },
+        "msg": {
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "total": {
+              "type": "integer"
+            }
+          }
+        }
+      }
+    },
+    "DictionaryDeletedResponse": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer"
+        },
+        "msg": {
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "deleted": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "POCShareCreateRequest": {
+      "type": "object",
+      "properties": {
+        "expire_hours": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Link expiration in hours. Default 6."
+        },
+        "frontend_base_url": {
+          "type": "string",
+          "description": "Optional frontend base URL used to build share_url. Default http://localhost:5173"
+        }
+      }
+    },
+    "POCShareCreateResponse": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer"
+        },
+        "msg": {
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "poc_id": {
+              "type": "string"
+            },
+            "share_token": {
+              "type": "string"
+            },
+            "share_url": {
+              "type": "string"
+            },
+            "share_api_url": {
+              "type": "string"
+            },
+            "expires_at": {
+              "type": "string"
+            },
+            "expire_hours": {
+              "type": "integer"
+            }
+          }
+        }
+      }
+    },
+    "POCShareGetResponse": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer"
+        },
+        "msg": {
+          "type": "string"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "item": {
+              "$ref": "#/definitions/POC"
+            },
+            "expires_at": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  },
+  "host": "localhost:8081",
+  "info": {
+    "description": "RulesHub vulnerability management system API documentation (updated to match current handlers).",
+    "title": "RulesHub API",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/v1/dashboard/stats": {
+      "get": {
+        "description": "Get total counts and recent stats for POCs/Fingerprints/Dictionaries.",
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "examples": {
+              "application/json": {
+                "dictionary_count": 7,
+                "fingerprint_count": 45,
+                "new_fingerprints_last_7_days": 3,
+                "new_pocs_last_7_days": 5,
+                "poc_count": 123,
+                "poc_severity_stats": [
+                  {
+                    "count": 10,
+                    "severity": "critical"
+                  },
+                  {
+                    "count": 22,
+                    "severity": "high"
+                  }
+                ],
+                "poc_tag_stats": [
+                  {
+                    "count": 30,
+                    "tag": "cve"
+                  },
+                  {
+                    "count": 12,
+                    "tag": "rce"
+                  }
+                ]
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/DashboardStats"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "examples": {
+              "application/json": {
+                "code": 401,
+                "data": "",
+                "msg": "Invalid or expired token"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "examples": {
+              "application/json": {
+                "error": "internal error"
+              }
+            },
+            "schema": {
+              "properties": {
+                "error": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Dashboard Statistics",
+        "tags": [
+          "Dashboard"
+        ]
+      }
+    },
+    "/api/v1/dictionaries": {
+      "get": {
+        "parameters": [
+          {
+            "default": 1,
+            "in": "query",
+            "name": "page",
+            "type": "integer",
+            "x-example": 1
+          },
+          {
+            "default": 10,
+            "in": "query",
+            "name": "page_size",
+            "type": "integer",
+            "x-example": 10
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "type": "string",
+            "x-example": "password"
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "type": "string",
+            "description": "Filter by dictionary category (alias of type)",
+            "x-example": "password"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "examples": {
+              "application/json": {
+                "code": 200,
+                "data": {
+                  "data": [
+                    {
+                      "content": [
+                        "admin",
+                        "admin123"
+                      ],
+                      "count": 2,
+                      "created_at": "2025-01-01T00:00:00Z",
+                      "description": "Common passwords",
+                      "id": "64f1c2d3e4a5b6c7d8e9d222",
+                      "name": "common-passwords",
+                      "type": "password",
+                      "updated_at": "2025-01-02T00:00:00Z"
+                    }
+                  ],
+                  "page": 1,
+                  "page_size": 10
+                },
+                "msg": "success"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/DictionaryListResponse"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "examples": {
+              "application/json": {
+                "code": 401,
+                "data": "",
+                "msg": "Invalid or expired token"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Failed to list dictionaries",
+            "examples": {
+              "application/json": {
+                "code": 500,
+                "data": "internal error",
+                "msg": "Failed to list dictionaries"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "List Dictionaries",
+        "tags": [
+          "Dictionary"
+        ]
+      },
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/DictionaryCreateRequest"
+            },
+            "x-example": {
+              "content": [
+                "admin",
+                "admin123"
+              ],
+              "description": "Common passwords",
+              "name": "common-passwords",
+              "type": "password"
+            }
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "examples": {
+              "application/json": {
+                "code": 201,
+                "data": {
+                  "content": [
+                    "admin",
+                    "admin123"
+                  ],
+                  "count": 2,
+                  "created_at": "2025-01-01T00:00:00Z",
+                  "description": "Common passwords",
+                  "id": "64f1c2d3e4a5b6c7d8e9d222",
+                  "name": "common-passwords",
+                  "type": "password",
+                  "updated_at": "2025-01-01T00:00:00Z"
+                },
+                "msg": "created"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/DictionaryCreatedResponse"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "examples": {
+              "application/json": {
+                "code": 401,
+                "data": "",
+                "msg": "Invalid or expired token"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Failed to create dictionary",
+            "examples": {
+              "application/json": {
+                "code": 500,
+                "data": "internal error",
+                "msg": "Failed to create dictionary"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Create Dictionary",
+        "tags": [
+          "Dictionary"
+        ]
+      }
+    },
+    "/api/v1/dictionaries/export": {
+      "get": {
+        "description": "Export dictionaries as JSON array (no response wrapper).",
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "examples": {
+              "application/json": [
+                {
+                  "content": [
+                    "admin",
+                    "admin123"
+                  ],
+                  "count": 2,
+                  "created_at": "2025-01-01T00:00:00Z",
+                  "description": "Common passwords",
+                  "id": "64f1c2d3e4a5b6c7d8e9d222",
+                  "name": "common-passwords",
+                  "type": "password",
+                  "updated_at": "2025-01-02T00:00:00Z"
+                }
+              ]
+            },
+            "schema": {
+              "items": {
+                "$ref": "#/definitions/Dictionary"
+              },
+              "type": "array"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "examples": {
+              "application/json": {
+                "code": 401,
+                "data": "",
+                "msg": "Invalid or expired token"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Failed to export Dictionaries",
+            "examples": {
+              "application/json": {
+                "code": 500,
+                "data": "internal error",
+                "msg": "Failed to export Dictionaries"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Export Dictionaries",
+        "tags": [
+          "Import/Export"
+        ],
+        "parameters": [
+          {
+            "name": "keyword",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "description": "Filter by keyword",
+            "x-example": "password"
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "description": "Filter by dictionary category",
+            "x-example": "password"
+          }
+        ]
+      }
+    },
+    "/api/v1/dictionaries/import": {
+      "post": {
+        "consumes": [
+          "multipart/form-data"
+        ],
+        "description": "Import dictionary from a text file (one entry per line). Optional form fields: name/type/description.",
+        "parameters": [
+          {
+            "description": "Text file",
+            "in": "formData",
+            "name": "file",
+            "required": true,
+            "type": "file",
+            "x-example": "passwords.txt"
+          },
+          {
+            "description": "Dictionary name",
+            "in": "formData",
+            "name": "name",
+            "required": false,
+            "type": "string",
+            "x-example": "Imported Dictionary"
+          },
+          {
+            "description": "Dictionary type",
+            "in": "formData",
+            "name": "type",
+            "required": false,
+            "type": "string",
+            "x-example": "general"
+          },
+          {
+            "description": "Dictionary description",
+            "in": "formData",
+            "name": "description",
+            "required": false,
+            "type": "string",
+            "x-example": "Imported from file"
+          },
+          {
+            "name": "category",
+            "in": "formData",
+            "required": false,
+            "type": "string",
+            "description": "Dictionary category (preferred)",
+            "x-example": "general"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "examples": {
+              "application/json": {
+                "code": 201,
+                "data": {
+                  "content": [
+                    "admin",
+                    "root"
+                  ],
+                  "count": 2,
+                  "created_at": "2025-01-01T00:00:00Z",
+                  "description": "Imported from file",
+                  "id": "64f1c2d3e4a5b6c7d8e9d333",
+                  "name": "Imported Dictionary",
+                  "type": "general",
+                  "updated_at": "2025-01-01T00:00:00Z"
+                },
+                "msg": "created"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/DictionaryCreatedResponse"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "examples": {
+              "application/json": {
+                "code": 401,
+                "data": "",
+                "msg": "Invalid or expired token"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Failed to import dictionary",
+            "examples": {
+              "application/json": {
+                "code": 500,
+                "data": "internal error",
+                "msg": "Failed to import dictionary"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Import Dictionaries",
+        "tags": [
+          "Import/Export"
+        ]
+      }
+    },
+    "/api/v1/dictionaries/{id}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "type": "string",
+            "x-example": "64f1c2d3e4a5b6c7d8e9d222"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "$ref": "#/definitions/DictionaryDeletedResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid Dictionary ID",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "404": {
+            "description": "Dictionary not found",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Failed to delete dictionary",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Delete Dictionary",
+        "tags": [
+          "Dictionary"
+        ]
+      },
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "type": "string",
+            "x-example": "64f1c2d3e4a5b6c7d8e9d222"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "examples": {
+              "application/json": {
+                "code": 200,
+                "data": {
+                  "content": [
+                    "admin",
+                    "admin123"
+                  ],
+                  "count": 2,
+                  "created_at": "2025-01-01T00:00:00Z",
+                  "description": "Common passwords",
+                  "id": "64f1c2d3e4a5b6c7d8e9d222",
+                  "name": "common-passwords",
+                  "type": "password",
+                  "updated_at": "2025-01-02T00:00:00Z"
+                },
+                "msg": "success"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/DictionaryResponse"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "examples": {
+              "application/json": {
+                "code": 401,
+                "data": "",
+                "msg": "Invalid or expired token"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "examples": {
+              "application/json": {
+                "code": 404,
+                "data": "",
+                "msg": "Dictionary not found"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Failed to get dictionary",
+            "examples": {
+              "application/json": {
+                "code": 500,
+                "data": "internal error",
+                "msg": "Failed to get dictionary"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Get Dictionary",
+        "tags": [
+          "Dictionary"
+        ]
+      },
+      "put": {
+        "consumes": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "type": "string",
+            "x-example": "64f1c2d3e4a5b6c7d8e9d222"
+          },
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/DictionaryUpdateRequest"
+            },
+            "x-example": {
+              "content": [
+                "admin",
+                "admin123",
+                "root"
+              ],
+              "description": "Updated",
+              "name": "common-passwords",
+              "type": "password"
+            }
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "examples": {
+              "application/json": {
+                "code": 200,
+                "data": {
+                  "content": [
+                    "admin",
+                    "admin123",
+                    "root"
+                  ],
+                  "count": 3,
+                  "created_at": "2025-01-01T00:00:00Z",
+                  "description": "Updated",
+                  "id": "64f1c2d3e4a5b6c7d8e9d222",
+                  "name": "common-passwords",
+                  "type": "password",
+                  "updated_at": "2025-01-03T00:00:00Z"
+                },
+                "msg": "success"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/DictionaryResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid request body",
+            "examples": {
+              "application/json": {
+                "code": 400,
+                "data": "invalid request body",
+                "msg": "Invalid request body"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "examples": {
+              "application/json": {
+                "code": 401,
+                "data": "",
+                "msg": "Invalid or expired token"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "examples": {
+              "application/json": {
+                "code": 404,
+                "data": "",
+                "msg": "Dictionary not found"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Failed to update dictionary",
+            "examples": {
+              "application/json": {
+                "code": 500,
+                "data": "internal error",
+                "msg": "Failed to update dictionary"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Update Dictionary",
+        "tags": [
+          "Dictionary"
+        ]
+      }
+    },
+    "/api/v1/fingerprints": {
+      "get": {
+        "description": "List fingerprints with pagination and keyword filter.",
+        "parameters": [
+          {
+            "default": 1,
+            "in": "query",
+            "name": "page",
+            "type": "integer",
+            "x-example": 1
+          },
+          {
+            "default": 10,
+            "in": "query",
+            "name": "page_size",
+            "type": "integer",
+            "x-example": 10
+          },
+          {
+            "description": "Search keyword for fingerprint name",
+            "in": "query",
+            "name": "keyword",
+            "type": "string",
+            "x-example": "apache"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "examples": {
+              "application/json": {
+                "code": 200,
+                "data": {
+                  "data": [
+                    {
+                      "created_at": "2025-01-01T00:00:00Z",
+                      "dsl": [
+                        "contains(body, 'Apache')"
+                      ],
+                      "id": "64f1c2d3e4a5b6c7d8e9f111",
+                      "name": "apache-httpd",
+                      "path": [
+                        "/"
+                      ],
+                      "tags": [
+                        "web"
+                      ],
+                      "updated_at": "2025-01-02T00:00:00Z"
+                    }
+                  ],
+                  "page": 1,
+                  "page_size": 10
+                },
+                "msg": "success"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/FingerprintListResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid query parameters",
+            "examples": {
+              "application/json": {
+                "code": 400,
+                "data": "invalid query parameters",
+                "msg": "Invalid query parameters"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "examples": {
+              "application/json": {
+                "code": 401,
+                "data": "",
+                "msg": "Invalid or expired token"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Failed to list fingerprints",
+            "examples": {
+              "application/json": {
+                "code": 500,
+                "data": "internal error",
+                "msg": "Failed to list fingerprints"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "List Fingerprints",
+        "tags": [
+          "Fingerprint"
+        ]
+      },
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/FingerprintCreateRequest"
+            },
+            "x-example": {
+              "dsl": [
+                "contains(body, 'Apache')"
+              ],
+              "name": "apache-httpd",
+              "path": [
+                "/"
+              ],
+              "tags": [
+                "web"
+              ]
+            }
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "examples": {
+              "application/json": {
+                "code": 201,
+                "data": {
+                  "created_at": "2025-01-01T00:00:00Z",
+                  "dsl": [
+                    "contains(body, 'Apache')"
+                  ],
+                  "id": "64f1c2d3e4a5b6c7d8e9f111",
+                  "name": "apache-httpd",
+                  "path": [
+                    "/"
+                  ],
+                  "tags": [
+                    "web"
+                  ],
+                  "updated_at": "2025-01-01T00:00:00Z"
+                },
+                "msg": "created"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/FingerprintCreatedResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "examples": {
+              "application/json": {
+                "code": 400,
+                "data": "Key: 'Name' Error:Field validation...",
+                "msg": "Invalid request body"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "examples": {
+              "application/json": {
+                "code": 401,
+                "data": "",
+                "msg": "Invalid or expired token"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Failed to create fingerprint",
+            "examples": {
+              "application/json": {
+                "code": 500,
+                "data": "duplicate key",
+                "msg": "Failed to create fingerprint"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Create Fingerprint",
+        "tags": [
+          "Fingerprint"
+        ]
+      }
+    },
+    "/api/v1/fingerprints/export": {
+      "get": {
+        "description": "Export fingerprints as JSON array (no response wrapper).",
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "examples": {
+              "application/json": [
+                {
+                  "created_at": "2025-01-01T00:00:00Z",
+                  "dsl": [
+                    "contains(body, 'Apache')"
+                  ],
+                  "id": "64f1c2d3e4a5b6c7d8e9f111",
+                  "name": "apache-httpd",
+                  "path": [
+                    "/"
+                  ],
+                  "tags": [
+                    "web"
+                  ],
+                  "updated_at": "2025-01-02T00:00:00Z"
+                }
+              ]
+            },
+            "schema": {
+              "items": {
+                "$ref": "#/definitions/Fingerprint"
+              },
+              "type": "array"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "examples": {
+              "application/json": {
+                "code": 401,
+                "data": "",
+                "msg": "Invalid or expired token"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Failed to export Fingerprints",
+            "examples": {
+              "application/json": {
+                "code": 500,
+                "data": "internal error",
+                "msg": "Failed to export Fingerprints"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Export Fingerprints",
+        "tags": [
+          "Import/Export"
+        ]
+      }
+    },
+    "/api/v1/fingerprints/import": {
+      "post": {
+        "consumes": [
+          "multipart/form-data"
+        ],
+        "description": "Import fingerprints from YAML/JSON file.",
+        "parameters": [
+          {
+            "description": "YAML/JSON file",
+            "in": "formData",
+            "name": "file",
+            "required": true,
+            "type": "file",
+            "x-example": "fingerprints.yaml"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Imported",
+            "examples": {
+              "application/json": {
+                "code": 200,
+                "data": {
+                  "imported_count": 50
+                },
+                "msg": "success"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ImportFingerprintsResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid file format (YAML/JSON dict or list required)",
+            "examples": {
+              "application/json": {
+                "code": 400,
+                "data": "invalid file format",
+                "msg": "Invalid file format (YAML/JSON dict or list required)"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "examples": {
+              "application/json": {
+                "code": 401,
+                "data": "",
+                "msg": "Invalid or expired token"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Import Fingerprints",
+        "tags": [
+          "Import/Export"
+        ]
+      }
+    },
+    "/api/v1/fingerprints/test": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/FingerprintTestRequest"
+            },
+            "x-example": {
+              "fingerprint_id": "64f1c2d3e4a5b6c7d8e9f111",
+              "target": "https://example.com"
+            }
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "examples": {
+              "application/json": {
+                "code": 200,
+                "data": {
+                  "result": true
+                },
+                "msg": "success"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/FingerprintTestResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid request body",
+            "examples": {
+              "application/json": {
+                "code": 400,
+                "data": "invalid request body",
+                "msg": "Invalid request body"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "examples": {
+              "application/json": {
+                "code": 401,
+                "data": "",
+                "msg": "Invalid or expired token"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Fingerprint test failed",
+            "examples": {
+              "application/json": {
+                "code": 500,
+                "data": "internal error",
+                "msg": "Fingerprint test failed"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Test Fingerprint",
+        "tags": [
+          "Fingerprint"
+        ]
+      }
+    },
+    "/api/v1/fingerprints/{id}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "type": "string",
+            "x-example": "64f1c2d3e4a5b6c7d8e9f111"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "examples": {
+              "application/json": {
+                "code": 401,
+                "data": "",
+                "msg": "Invalid or expired token"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Failed to delete fingerprint",
+            "examples": {
+              "application/json": {
+                "code": 500,
+                "data": "internal error",
+                "msg": "Failed to delete fingerprint"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Delete Fingerprint",
+        "tags": [
+          "Fingerprint"
+        ]
+      },
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "type": "string",
+            "x-example": "64f1c2d3e4a5b6c7d8e9f111"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "examples": {
+              "application/json": {
+                "code": 200,
+                "data": {
+                  "created_at": "2025-01-01T00:00:00Z",
+                  "dsl": [
+                    "contains(body, 'Apache')"
+                  ],
+                  "id": "64f1c2d3e4a5b6c7d8e9f111",
+                  "name": "apache-httpd",
+                  "path": [
+                    "/"
+                  ],
+                  "tags": [
+                    "web"
+                  ],
+                  "updated_at": "2025-01-02T00:00:00Z"
+                },
+                "msg": "success"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/FingerprintResponse"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "examples": {
+              "application/json": {
+                "code": 401,
+                "data": "",
+                "msg": "Invalid or expired token"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "examples": {
+              "application/json": {
+                "code": 404,
+                "data": "",
+                "msg": "Fingerprint not found"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Failed to get fingerprint",
+            "examples": {
+              "application/json": {
+                "code": 500,
+                "data": "internal error",
+                "msg": "Failed to get fingerprint"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Get Fingerprint",
+        "tags": [
+          "Fingerprint"
+        ]
+      },
+      "put": {
+        "consumes": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "type": "string",
+            "x-example": "64f1c2d3e4a5b6c7d8e9f111"
+          },
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/FingerprintUpdateRequest"
+            },
+            "x-example": {
+              "dsl": [
+                "contains(body, 'Apache')",
+                "server('Apache')"
+              ],
+              "name": "apache-httpd",
+              "path": [
+                "/"
+              ],
+              "tags": [
+                "web"
+              ]
+            }
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "examples": {
+              "application/json": {
+                "code": 200,
+                "data": {
+                  "created_at": "2025-01-01T00:00:00Z",
+                  "dsl": [
+                    "contains(body, 'Apache')",
+                    "server('Apache')"
+                  ],
+                  "id": "64f1c2d3e4a5b6c7d8e9f111",
+                  "name": "apache-httpd",
+                  "path": [
+                    "/"
+                  ],
+                  "tags": [
+                    "web"
+                  ],
+                  "updated_at": "2025-01-03T00:00:00Z"
+                },
+                "msg": "success"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/FingerprintResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid request body",
+            "examples": {
+              "application/json": {
+                "code": 400,
+                "data": "invalid request body",
+                "msg": "Invalid request body"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "examples": {
+              "application/json": {
+                "code": 401,
+                "data": "",
+                "msg": "Invalid or expired token"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "examples": {
+              "application/json": {
+                "code": 404,
+                "data": "",
+                "msg": "Fingerprint not found"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Failed to update fingerprint",
+            "examples": {
+              "application/json": {
+                "code": 500,
+                "data": "internal error",
+                "msg": "Failed to update fingerprint"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Update Fingerprint",
+        "tags": [
+          "Fingerprint"
+        ]
+      }
+    },
+    "/api/v1/login": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "description": "Login with username and password to get JWT token.",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/LoginRequest"
+            },
+            "x-example": {
+              "password": "password123",
+              "username": "admin"
+            }
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Login successful",
+            "examples": {
+              "application/json": {
+                "code": 200,
+                "data": {
+                  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                },
+                "msg": "success"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/LoginResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid request body",
+            "examples": {
+              "application/json": {
+                "code": 400,
+                "data": "json: cannot unmarshal...",
+                "msg": "Invalid request body"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "401": {
+            "description": "Invalid credentials",
+            "examples": {
+              "application/json": {
+                "code": 401,
+                "data": "invalid credentials",
+                "msg": "Invalid credentials"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "summary": "User Login",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/pocs": {
+      "get": {
+        "description": "List POCs with pagination, filtering and sorting.",
+        "parameters": [
+          {
+            "default": 1,
+            "description": "Page number",
+            "in": "query",
+            "name": "page",
+            "type": "integer",
+            "x-example": 1
+          },
+          {
+            "default": 10,
+            "description": "Page size",
+            "in": "query",
+            "name": "page_size",
+            "type": "integer",
+            "x-example": 10
+          },
+          {
+            "description": "Search keyword (searches info.name and template_id)",
+            "in": "query",
+            "name": "keyword",
+            "type": "string",
+            "x-example": "struts"
+          },
+          {
+            "description": "Search within raw YAML content (raw_content)",
+            "in": "query",
+            "name": "content",
+            "type": "string",
+            "x-example": "author: admin"
+          },
+          {
+            "description": "Filter by category path (matches file_path prefix)",
+            "in": "query",
+            "name": "category",
+            "type": "string",
+            "x-example": "国外产品/CMS漏洞/wordpress"
+          },
+          {
+            "description": "Filter by severity",
+            "in": "query",
+            "name": "severity",
+            "type": "string",
+            "x-example": "high"
+          },
+          {
+            "description": "Filter by tags (comma separated)",
+            "in": "query",
+            "name": "tags",
+            "type": "string",
+            "x-example": "cve,rce"
+          },
+          {
+            "description": "Filter by source",
+            "in": "query",
+            "name": "source",
+            "type": "string",
+            "x-example": "github-nuclei"
+          },
+          {
+            "description": "Start date (YYYY-MM-DD)",
+            "in": "query",
+            "name": "start_date",
+            "type": "string",
+            "x-example": "2024-01-01"
+          },
+          {
+            "description": "End date (YYYY-MM-DD)",
+            "in": "query",
+            "name": "end_date",
+            "type": "string",
+            "x-example": "2024-12-31"
+          },
+          {
+            "description": "Sort field (default updated_at)",
+            "in": "query",
+            "name": "sort_field",
+            "type": "string",
+            "x-example": "created_at"
+          },
+          {
+            "description": "Sort order (AntD style)",
+            "enum": [
+              "ascend",
+              "descend"
+            ],
+            "in": "query",
+            "name": "sort_order",
+            "type": "string",
+            "x-example": "descend"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "examples": {
+              "application/json": {
+                "code": 200,
+                "data": {
+                  "items": [
+                    {
+                      "created_at": "2025-01-01T00:00:00Z",
+                      "file_path": "cves/2024/cve-2024-1234.yaml",
+                      "id": "64f1c2d3e4a5b6c7d8e9f012",
+                      "info": {
+                        "author": "admin",
+                        "description": "Example description",
+                        "name": "Example POC",
+                        "reference": [
+                          "https://example.com/advisory"
+                        ],
+                        "severity": "high",
+                        "tags": [
+                          "cve",
+                          "rce"
+                        ]
+                      },
+                      "raw_content": "id: cve-2024-1234\ninfo: ...",
+                      "source": "github-nuclei",
+                      "template_id": "cve-2024-1234",
+                      "updated_at": "2025-01-02T00:00:00Z"
+                    }
+                  ],
+                  "page": 1,
+                  "page_size": 10,
+                  "total": 1
+                },
+                "msg": "success"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/POCListResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid query parameters",
+            "examples": {
+              "application/json": {
+                "code": 400,
+                "data": "invalid query parameters",
+                "msg": "Invalid query parameters"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "examples": {
+              "application/json": {
+                "code": 401,
+                "data": "",
+                "msg": "Invalid or expired token"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "examples": {
+              "application/json": {
+                "code": 500,
+                "data": "internal error",
+                "msg": "Failed to list POCs"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "List POCs",
+        "tags": [
+          "POC"
+        ]
+      },
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "description": "Create a new POC with YAML content.",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/POCCreateRequest"
+            },
+            "x-example": {
+              "content": "id: cve-2024-1234\ninfo:\n  name: Example POC\n  author: admin\n  severity: high\n  description: Example\n  tags: cve,rce\n"
+            }
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "examples": {
+              "application/json": {
+                "code": 201,
+                "data": {
+                  "created_at": "2025-01-01T00:00:00Z",
+                  "file_path": "",
+                  "id": "64f1c2d3e4a5b6c7d8e9f012",
+                  "info": {
+                    "author": "admin",
+                    "description": "Example",
+                    "name": "Example POC",
+                    "reference": [],
+                    "severity": "high",
+                    "tags": [
+                      "cve",
+                      "rce"
+                    ]
+                  },
+                  "raw_content": "id: cve-2024-1234\ninfo: ...",
+                  "source": "api",
+                  "template_id": "cve-2024-1234",
+                  "updated_at": "2025-01-01T00:00:00Z"
+                },
+                "msg": "created"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/POCCreatedResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid request body",
+            "examples": {
+              "application/json": {
+                "code": 400,
+                "data": "json: cannot unmarshal...",
+                "msg": "Invalid request body"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "examples": {
+              "application/json": {
+                "code": 401,
+                "data": "",
+                "msg": "Invalid or expired token"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Failed to create POC",
+            "examples": {
+              "application/json": {
+                "code": 500,
+                "data": "missing required field: id",
+                "msg": "Failed to create POC"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Create POC",
+        "tags": [
+          "POC"
+        ]
+      }
+    },
+    "/api/v1/pocs/export": {
+      "get": {
+        "description": "Export POCs as a ZIP. Uses stored file_path to preserve directory structure inside ZIP.",
+        "produces": [
+          "application/zip"
+        ],
+        "responses": {
+          "200": {
+            "description": "ZIP archive",
+            "examples": {
+              "application/zip": "<binary zip data>"
+            },
+            "schema": {
+              "type": "file"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "examples": {
+              "application/json": {
+                "code": 401,
+                "data": "",
+                "msg": "Invalid or expired token"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Failed to export POCs",
+            "examples": {
+              "application/json": {
+                "code": 500,
+                "data": "internal error",
+                "msg": "Failed to export POCs"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Export POCs",
+        "tags": [
+          "Import/Export"
+        ]
+      }
+    },
+    "/api/v1/pocs/import": {
+      "post": {
+        "consumes": [
+          "multipart/form-data"
+        ],
+        "description": "Import POCs from a ZIP file containing YAML templates. Directory structure in ZIP will be stored as file_path.",
+        "parameters": [
+          {
+            "description": "ZIP file (.zip) containing YAML POCs",
+            "in": "formData",
+            "name": "file",
+            "required": true,
+            "type": "file",
+            "x-example": "pocs.zip"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Import completed",
+            "examples": {
+              "application/json": {
+                "code": 200,
+                "data": {
+                  "errors": [
+                    {
+                      "error": "missing required field: id",
+                      "file": "cves/2024/bad.yaml"
+                    }
+                  ],
+                  "failed": 1,
+                  "imported": 12,
+                  "message": "POCs import completed"
+                },
+                "msg": "success"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ImportPOCsResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid ZIP file / upload error",
+            "examples": {
+              "application/json": {
+                "code": 400,
+                "data": "zip: not a valid zip file",
+                "msg": "Invalid ZIP file"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "examples": {
+              "application/json": {
+                "code": 401,
+                "data": "",
+                "msg": "Invalid or expired token"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Import POCs",
+        "tags": [
+          "Import/Export"
+        ]
+      }
+    },
+    "/api/v1/pocs/test": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "description": "Run POCs against targets (supports legacy single or batch M*N).",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/POCTestRequest"
+            },
+            "x-examples": {
+              "batch": {
+                "poc_ids": [
+                  "64f1c2d3e4a5b6c7d8e9f012",
+                  "64f1c2d3e4a5b6c7d8e9f999"
+                ],
+                "targets": [
+                  "https://example.com",
+                  "https://example.org"
+                ]
+              },
+              "legacy": {
+                "poc_id": "64f1c2d3e4a5b6c7d8e9f012",
+                "target": "https://example.com"
+              }
+            }
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "examples": {
+              "application/json": {
+                "code": 200,
+                "data": {
+                  "results": {
+                    "https://example.com": {
+                      "cve-2024-1234": {
+                        "console_output": "Scanning https://example.com",
+                        "http_request": "",
+                        "http_response": "",
+                        "matched": false,
+                        "matchers": []
+                      }
+                    }
+                  },
+                  "summary": {
+                    "pocs": 1,
+                    "targets": 1,
+                    "total": 1
+                  }
+                },
+                "msg": "success"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/POCTestResponse"
+            }
+          },
+          "400": {
+            "description": "Missing required parameters",
+            "examples": {
+              "application/json": {
+                "code": 400,
+                "data": "",
+                "msg": "POC IDs and Targets are required"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "examples": {
+              "application/json": {
+                "code": 401,
+                "data": "",
+                "msg": "Invalid or expired token"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "POC batch test failed",
+            "examples": {
+              "application/json": {
+                "code": 500,
+                "data": "execution failed",
+                "msg": "POC batch test failed"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Test POC",
+        "tags": [
+          "POC"
+        ]
+      }
+    },
+    "/api/v1/pocs/{id}": {
+      "delete": {
+        "description": "Delete a POC by database ID.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "type": "string",
+            "x-example": "64f1c2d3e4a5b6c7d8e9f012"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "examples": {
+              "application/json": {
+                "code": 401,
+                "data": "",
+                "msg": "Invalid or expired token"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Failed to delete POC",
+            "examples": {
+              "application/json": {
+                "code": 500,
+                "data": "internal error",
+                "msg": "Failed to delete POC"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Delete POC",
+        "tags": [
+          "POC"
+        ]
+      },
+      "get": {
+        "description": "Get POC details by database ID.",
+        "parameters": [
+          {
+            "description": "POC MongoDB ObjectID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "type": "string",
+            "x-example": "64f1c2d3e4a5b6c7d8e9f012"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "examples": {
+              "application/json": {
+                "code": 200,
+                "data": {
+                  "created_at": "2025-01-01T00:00:00Z",
+                  "file_path": "cves/2024/cve-2024-1234.yaml",
+                  "id": "64f1c2d3e4a5b6c7d8e9f012",
+                  "info": {
+                    "author": "admin",
+                    "description": "Example",
+                    "name": "Example POC",
+                    "reference": [],
+                    "severity": "high",
+                    "tags": [
+                      "cve",
+                      "rce"
+                    ]
+                  },
+                  "raw_content": "id: cve-2024-1234\ninfo: ...",
+                  "source": "github-nuclei",
+                  "template_id": "cve-2024-1234",
+                  "updated_at": "2025-01-02T00:00:00Z"
+                },
+                "msg": "success"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/POCResponse"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "examples": {
+              "application/json": {
+                "code": 401,
+                "data": "",
+                "msg": "Invalid or expired token"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "examples": {
+              "application/json": {
+                "code": 404,
+                "data": "",
+                "msg": "POC not found"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Failed to get POC",
+            "examples": {
+              "application/json": {
+                "code": 500,
+                "data": "internal error",
+                "msg": "Failed to get POC"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Get POC Detail",
+        "tags": [
+          "POC"
+        ]
+      },
+      "put": {
+        "consumes": [
+          "application/json"
+        ],
+        "description": "Update an existing POC by database ID.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "type": "string",
+            "x-example": "64f1c2d3e4a5b6c7d8e9f012"
+          },
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/POCUpdateRequest"
+            },
+            "x-example": {
+              "content": "id: cve-2024-1234\ninfo:\n  name: Example POC Updated\n  author: admin\n  severity: high\n  description: Example updated\n  tags:\n    - cve\n    - rce\n"
+            }
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "examples": {
+              "application/json": {
+                "code": 200,
+                "data": {
+                  "created_at": "2025-01-01T00:00:00Z",
+                  "file_path": "cves/2024/cve-2024-1234.yaml",
+                  "id": "64f1c2d3e4a5b6c7d8e9f012",
+                  "info": {
+                    "author": "admin",
+                    "description": "Example updated",
+                    "name": "Example POC Updated",
+                    "reference": [],
+                    "severity": "high",
+                    "tags": [
+                      "cve",
+                      "rce"
+                    ]
+                  },
+                  "raw_content": "id: cve-2024-1234\ninfo: ...",
+                  "source": "github-nuclei",
+                  "template_id": "cve-2024-1234",
+                  "updated_at": "2025-01-03T00:00:00Z"
+                },
+                "msg": "success"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/POCResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid request body",
+            "examples": {
+              "application/json": {
+                "code": 400,
+                "data": "invalid request body",
+                "msg": "Invalid request body"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "examples": {
+              "application/json": {
+                "code": 401,
+                "data": "",
+                "msg": "Invalid or expired token"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "examples": {
+              "application/json": {
+                "code": 404,
+                "data": "",
+                "msg": "POC not found"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Failed to update POC",
+            "examples": {
+              "application/json": {
+                "code": 500,
+                "data": "missing required field: info.name",
+                "msg": "Failed to update POC"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Update POC",
+        "tags": [
+          "POC"
+        ]
+      }
+    },
+    "/api/v1/scans": {
+      "post": {
+        "consumes": [
+          "application/json"
+        ],
+        "description": "Create an async scan task (stored in DB, queued in Redis).",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TaskCreateRequest"
+            },
+            "x-example": {
+              "rule_id": "64f1c2d3e4a5b6c7d8e9f012",
+              "target": "https://example.com",
+              "type": "poc"
+            }
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "examples": {
+              "application/json": {
+                "code": 201,
+                "data": {
+                  "status": "pending",
+                  "task_id": "64f1c2d3e4a5b6c7d8e9t999"
+                },
+                "msg": "created"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/TaskCreatedResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "examples": {
+              "application/json": {
+                "code": 400,
+                "data": "Key: 'Type' Error:Field validation...",
+                "msg": "Invalid request body"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "examples": {
+              "application/json": {
+                "code": 401,
+                "data": "",
+                "msg": "Invalid or expired token"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Failed to create task",
+            "examples": {
+              "application/json": {
+                "code": 500,
+                "data": "failed to queue task",
+                "msg": "Failed to create task"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Create Scan Task",
+        "tags": [
+          "Task"
+        ]
+      }
+    },
+    "/api/v1/scans/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "type": "string",
+            "x-example": "64f1c2d3e4a5b6c7d8e9t999"
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "examples": {
+              "application/json": {
+                "code": 200,
+                "data": {
+                  "created_at": "2025-01-01T00:00:00Z",
+                  "id": "64f1c2d3e4a5b6c7d8e9t999",
+                  "result": "{\"matched\":false}",
+                  "rule_id": "64f1c2d3e4a5b6c7d8e9f012",
+                  "status": "completed",
+                  "target": "https://example.com",
+                  "type": "poc",
+                  "updated_at": "2025-01-01T00:01:00Z"
+                },
+                "msg": "success"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/TaskResponse"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "examples": {
+              "application/json": {
+                "code": 401,
+                "data": "",
+                "msg": "Invalid or expired token"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "examples": {
+              "application/json": {
+                "code": 404,
+                "data": "",
+                "msg": "Task not found"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Failed to get task",
+            "examples": {
+              "application/json": {
+                "code": 500,
+                "data": "internal error",
+                "msg": "Failed to get task"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Get Scan Task",
+        "tags": [
+          "Task"
+        ]
+      }
+    },
+    "/ping": {
+      "get": {
+        "description": "Returns pong.",
+        "produces": [
+          "application/json"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "examples": {
+              "application/json": {
+                "message": "pong"
+              }
+            },
+            "schema": {
+              "properties": {
+                "message": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            }
+          }
+        },
+        "summary": "Health check",
+        "tags": [
+          "Health"
+        ]
+      }
+    },
+    "/api/v1/pocs/categories": {
+      "post": {
+        "tags": [
+          "POC"
+        ],
+        "summary": "Create POC Category",
+        "description": "Create a new POC category directory and persist it.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/POCCategoryCreateRequest"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "schema": {
+              "$ref": "#/definitions/POCCategoryCreateResponse"
+            }
+          },
+          "200": {
+            "description": "Already exists",
+            "schema": {
+              "$ref": "#/definitions/POCCategoryCreateResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid request body / invalid category path",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Failed to create POC category",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "POC"
+        ],
+        "summary": "Update POC Category",
+        "description": "Rename a POC category path and sync related POC file_path entries.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/POCCategoryUpdateRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "$ref": "#/definitions/POCCategoryUpdateResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid request body / invalid category path",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "404": {
+            "description": "Category Not Found",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "409": {
+            "description": "Category Already Exists",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Failed to update POC category",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "POC"
+        ],
+        "summary": "Delete POC Category",
+        "description": "Delete a POC category path and remove this prefix from related POC file_path entries.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "description": "Category path"
+          },
+          {
+            "in": "body",
+            "name": "body",
+            "required": false,
+            "schema": {
+              "$ref": "#/definitions/POCCategoryDeleteRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "$ref": "#/definitions/POCCategoryDeleteResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid request body / invalid category path",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "404": {
+            "description": "Category Not Found",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Failed to delete POC category",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "POC"
+        ],
+        "summary": "List POC Categories",
+        "description": "List existing POC category directories (persisted categories + extracted from file_path).",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "keyword",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "description": "Filter categories by keyword (case-insensitive)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "$ref": "#/definitions/POCCategoryListResponse"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Failed to list POC categories",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dictionaries/categories": {
+      "get": {
+        "tags": [
+          "Dictionary"
+        ],
+        "summary": "List Dictionary Categories",
+        "description": "List existing dictionary categories from category store and dictionary type field.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "keyword",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "description": "Filter categories by keyword (case-insensitive)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "$ref": "#/definitions/DictionaryCategoryListResponse"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Failed to list dictionary categories",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Dictionary"
+        ],
+        "summary": "Create Dictionary Category",
+        "description": "Create a dictionary category in category store.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/DictionaryCategoryCreateRequest"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "schema": {
+              "$ref": "#/definitions/DictionaryCategoryCreateResponse"
+            }
+          },
+          "200": {
+            "description": "Already exists",
+            "schema": {
+              "$ref": "#/definitions/DictionaryCategoryCreateResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid request body / invalid dictionary category",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Failed to create dictionary category",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Dictionary"
+        ],
+        "summary": "Update Dictionary Category",
+        "description": "Rename dictionary category and update all dictionaries of that category.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/DictionaryCategoryUpdateRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "$ref": "#/definitions/DictionaryCategoryUpdateResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid request body / invalid dictionary category",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "404": {
+            "description": "Dictionary category not found",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "409": {
+            "description": "Dictionary category already exists",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Failed to update dictionary category",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Dictionary"
+        ],
+        "summary": "Delete Dictionary Category",
+        "description": "Delete dictionary category if it is not used by any dictionary.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "description": "Category name"
+          },
+          {
+            "in": "body",
+            "name": "body",
+            "required": false,
+            "schema": {
+              "$ref": "#/definitions/DictionaryCategoryDeleteRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "$ref": "#/definitions/DictionaryCategoryDeleteResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid request body / invalid dictionary category",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "404": {
+            "description": "Dictionary category not found",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "409": {
+            "description": "Dictionary category in use",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Failed to delete dictionary category",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pocs/{id}/share": {
+      "get": {
+        "tags": [
+          "POC"
+        ],
+        "summary": "Get Shared POC Detail",
+        "description": "Get POC details by share token (no authorization required).",
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "description": "POC MongoDB ObjectID",
+            "x-example": "64f1c2d3e4a5b6c7d8e9f012"
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "required": true,
+            "type": "string",
+            "description": "Share token",
+            "x-example": "EhOttkJdubpUbb4XHXo1YYA7uzak2LJq"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "$ref": "#/definitions/POCShareGetResponse"
+            },
+            "examples": {
+              "application/json": {
+                "code": 200,
+                "msg": "success",
+                "data": {
+                  "item": {
+                    "id": "64f1c2d3e4a5b6c7d8e9f012",
+                    "template_id": "cve-2024-1234",
+                    "info": {
+                      "name": "Example POC",
+                      "author": "admin",
+                      "severity": "high",
+                      "description": "Example",
+                      "tags": [
+                        "cve",
+                        "rce"
+                      ],
+                      "reference": []
+                    },
+                    "raw_content": "id: cve-2024-1234\\ninfo: ...",
+                    "source": "github-nuclei",
+                    "file_path": "cves/2024/cve-2024-1234.yaml",
+                    "created_at": "2026-02-12 08:00:00",
+                    "updated_at": "2026-02-12 08:00:00"
+                  },
+                  "expires_at": "2026-02-12 14:00:00"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            },
+            "examples": {
+              "application/json": {
+                "code": 400,
+                "msg": "Share token is required",
+                "data": "empty share token"
+              }
+            }
+          },
+          "404": {
+            "description": "Share or POC not found",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            },
+            "examples": {
+              "application/json": {
+                "code": 404,
+                "msg": "Share link not found",
+                "data": ""
+              }
+            }
+          },
+          "410": {
+            "description": "Share link expired",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            },
+            "examples": {
+              "application/json": {
+                "code": 410,
+                "msg": "Share link expired",
+                "data": "POC share link expired"
+              }
+            }
+          },
+          "500": {
+            "description": "Failed to get shared POC",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            },
+            "examples": {
+              "application/json": {
+                "code": 500,
+                "msg": "Failed to get shared POC",
+                "data": "internal error"
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "POC"
+        ],
+        "summary": "Create POC Share Link",
+        "description": "Create a temporary share link for a single POC. Default expire_hours is 6.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "description": "POC MongoDB ObjectID",
+            "x-example": "64f1c2d3e4a5b6c7d8e9f012"
+          },
+          {
+            "in": "body",
+            "name": "body",
+            "required": false,
+            "schema": {
+              "$ref": "#/definitions/POCShareCreateRequest"
+            },
+            "x-example": {
+              "expire_hours": 6,
+              "frontend_base_url": "http://localhost:5173"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "$ref": "#/definitions/POCShareCreateResponse"
+            },
+            "examples": {
+              "application/json": {
+                "code": 200,
+                "msg": "success",
+                "data": {
+                  "poc_id": "64f1c2d3e4a5b6c7d8e9f012",
+                  "share_token": "EhOttkJdubpUbb4XHXo1YYA7uzak2LJq",
+                  "share_url": "http://localhost:5173/poc/64f1c2d3e4a5b6c7d8e9f012?share_token=EhOttkJdubpUbb4XHXo1YYA7uzak2LJq",
+                  "share_api_url": "http://localhost:8081/api/v1/pocs/64f1c2d3e4a5b6c7d8e9f012/share?token=EhOttkJdubpUbb4XHXo1YYA7uzak2LJq",
+                  "expires_at": "2026-02-12 14:00:00",
+                  "expire_hours": 6
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            },
+            "examples": {
+              "application/json": {
+                "code": 400,
+                "msg": "Invalid expire_hours",
+                "data": "invalid POC share expire hours"
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            },
+            "examples": {
+              "application/json": {
+                "code": 401,
+                "msg": "Invalid or expired token",
+                "data": ""
+              }
+            }
+          },
+          "404": {
+            "description": "POC not found",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            },
+            "examples": {
+              "application/json": {
+                "code": 404,
+                "msg": "POC not found",
+                "data": ""
+              }
+            }
+          },
+          "500": {
+            "description": "Failed to create POC share link",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            },
+            "examples": {
+              "application/json": {
+                "code": 500,
+                "msg": "Failed to create POC share link",
+                "data": "internal error"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "produces": [
+    "application/json"
+  ],
+  "schemes": [
+    "http"
+  ],
+  "securityDefinitions": {
+    "BearerAuth": {
+      "description": "Bearer token authentication. Example: 'Bearer {token}'",
+      "in": "header",
+      "name": "Authorization",
+      "type": "apiKey"
+    }
+  },
+  "swagger": "2.0",
+  "tags": [
+    {
+      "description": "Health check",
+      "name": "Health"
+    },
+    {
+      "description": "Authentication operations",
+      "name": "Auth"
+    },
+    {
+      "description": "Dashboard statistics",
+      "name": "Dashboard"
+    },
+    {
+      "description": "POC (Proof of Concept) management",
+      "name": "POC"
+    },
+    {
+      "description": "Import and export operations",
+      "name": "Import/Export"
+    },
+    {
+      "description": "Fingerprint rule management",
+      "name": "Fingerprint"
+    },
+    {
+      "description": "Dictionary management",
+      "name": "Dictionary"
+    },
+    {
+      "description": "Scan task management",
+      "name": "Task"
+    }
+  ]
+}
