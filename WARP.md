@@ -25,26 +25,26 @@
 ## 2. 系统设计方案 (System Design Plan)
 
 ### 2.1 项目概述
-RulesHub 是一个轻量级的安全规则在线管理平台，旨在集中管理 Nuclei POC、Veo 指纹识别规则以及各类安全测试字典。项目采用 RESTful API 架构，提供 Swagger 文档，支持规则的增删改查（CRUD）及在线测试功能。
+RulesHub 是一个轻量级的安全规则在线管理平台，旨在集中管理 POC、Veo 指纹识别规则以及各类安全测试字典。项目采用 RESTful API 架构，提供离线 Swagger 文档（`swagger.yaml` / `swagger.json`），支持规则的增删改查（CRUD）及在线测试功能。
 
 ### 2.2 技术架构
 - **开发语言**: Go (Golang)
 - **数据库**: MongoDB (利用其 Schema-less 特性灵活存储规则)
 - **数据格式**: YAML (规则文件的导入与导出)
 - **API 框架**: Gin 或 Echo (保持轻量)
-- **API 文档**: Swagger (OpenAPI)
+- **API 文档**: Swagger (OpenAPI，离线分发)
 - **核心引擎**:
-  - **POC 引擎**: Neutron (替换 Nuclei，https://github.com/chainreactors/neutron)，以减少体积并提升效率。
+  - **POC 引擎**: 占位符扫描适配器（当前阶段），后续按需替换为真实引擎实现。
   - **指纹引擎**: Veo Fingerprint Engine (复用现有逻辑)。
 
 ### 2.3 详细设计
 
-#### 2.3.1 Nuclei POC 在线管理
+#### 2.3.1 POC 在线管理
 - **功能需求**:
   - **导入/解析**: 支持从 GitHub 仓库或本地上传 YAML 文件，解析 `id`, `info` (name, author, severity, description, tags) 等字段。
   - **列表展示**: 前端展示 POC 名称、作者、危害等级、标签等，支持多维度筛选与检索。
   - **在线编辑**: 提供 YAML 编辑器，支持在线修改 POC 内容。
-  - **在线测试**: 输入目标 URL，调用 Neutron 引擎执行当前 POC 并返回结果。
+  - **在线测试**: 输入目标 URL，调用 POC 扫描适配层执行当前 POC 并返回结果（当前为占位符实现）。
 
 - **数据模型 (MongoDB Collection: `pocs`)**:
   ```json
@@ -67,8 +67,8 @@ RulesHub 是一个轻量级的安全规则在线管理平台，旨在集中管�
 
 - **关键技术点**:
   - **解析**: 使用标准 `gopkg.in/yaml.v3` 处理 YAML。
-  - **执行**: 集成 `github.com/chainreactors/neutron`。
-    - 封装 `Scanner` 接口 (遵循 DIP 原则)，将 Neutron 作为具体实现。
+  - **执行**: 封装 `Scanner` 接口并先采用占位符实现。
+    - 当前阶段聚焦接口与流程验证，后续可替换为 Neutron/Nuclei 等具体实现。
     - 仅实现 `Scan(target, template)` 核心方法 (遵循 YAGNI 原则)。
 
 #### 2.3.2 指纹规则在线管理
@@ -118,9 +118,9 @@ RulesHub 是一个轻量级的安全规则在线管理平台，旨在集中管�
 ### 2.4 API 接口设计 (RESTful)
 
 #### 通用
-- `GET /swagger/*`: API 文档
+- 离线 API 文档：`swagger.yaml`、`swagger.json`（仓库根目录与 `docs/` 目录）
 
-#### Nuclei POCs
+#### POCs
 - `GET /api/v1/pocs`: 获取 POC 列表 (支持分页、筛选)
 - `GET /api/v1/pocs/:id`: 获取详情
 - `POST /api/v1/pocs`: 新增/导入 POC
@@ -161,10 +161,10 @@ ruleshub/
 │   │   ├── task_service.go
 │   │   └── auth_service.go
 │   └── engine/          # 引擎适配层
-│       ├── neutron_runner.go # Neutron 适配器
+│       ├── poc_runner.go     # POC 占位符适配器
 │       └── veo_runner.go     # Veo 逻辑实现
 ├── pkg/                 # 公共包 (Utils, Logger)
-├── frontend/            # 前端项目 (React + Vite + AntD)
+├── frontend/            # 前端源码
 │   ├── src/
 │   │   ├── pages/       # 页面组件 (POC, Fingerprint, Dashboard...)
 │   │   └── services/    # API 调用封装
@@ -179,7 +179,7 @@ ruleshub/
    - 实现 MongoDB 的 CRUD 操作。 (已完成)
    - 开发 Service 层解析 YAML 逻辑。 (已完成)
 3. **引擎集成**:
-   - 集成 `chainreactors/neutron` 库实现 POC 测试。 (已完成)
+   - 实现 POC 扫描占位符适配器，保证 API/任务流程可用。 (已完成)
    - 实现 Veo 指纹引擎逻辑 (VeoRunner)。 (已完成)
 4. **API 开发**: 使用 Gin 框架实现 RESTful 接口，包含 JWT 认证与 Redis 任务队列。 (已完成)
 5. **前端开发**:
@@ -189,19 +189,19 @@ ruleshub/
 
 ## 3. 当前项目进度 (Current Status)
 
-**最后更新: 2025-12-15**
+**最后更新: 2026-03-02**
 
 ### 3.1 后端 (Backend) - 状态: ✅ 成熟 (Mature)
 后端核心功能已全部实现，提供完整的 RESTful API 支持。
 - **基础架构**: Gin Web 框架 + MongoDB + Redis 任务队列。
 - **认证授权**: JWT Middleware 实现，支持登录与路由保护。
-- **POC 引擎**: 集成 `chainreactors/neutron`，支持 YAML 解析与在线扫描。
+- **POC 引擎**: 当前采用占位符扫描实现，保障接口与任务流程稳定运行。
 - **指纹引擎**: 自研 `VeoRunner`，模拟 Veo 引擎逻辑，支持 DSL 匹配 (Title, Header, Body, Regex 等)。
 - **任务系统**: 基于 Redis List 的异步任务队列，支持 POC 和指纹的后台扫描任务。
-- **API 文档**: Swagger 文档已生成 (`/swagger/index.html`)。
+- **API 文档**: Swagger 文档以离线文件分发（`swagger.yaml` / `swagger.json`）。
 
 ### 3.2 前端 (Frontend) - 状态: 🚧 开发中 (In Progress)
-前端基础架构已搭建，部分核心页面可用。
+前端源码与后端代码在同一仓库维护，基础架构已搭建，部分核心页面可用。
 - **技术栈**: React 19 + Vite + Ant Design + React Query + Axios。
 - **已完成**:
   - [x] 登录页面与认证拦截器。
@@ -707,4 +707,3 @@ Required artifact when escalating:
 **Change log**
 
 * Merged Claude guide philosophy, technical standards, and decision framework into the existing AGENTS optimized document; removed Claude’s development-process section as requested; retained Playwright MCP, Serena, and Context7 workflows and best practices.
-

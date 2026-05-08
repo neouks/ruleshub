@@ -3,7 +3,10 @@ package service
 import (
 	"context"
 	"errors"
+	"regexp"
 	"testing"
+
+	"go.mongodb.org/mongo-driver/bson"
 )
 
 func TestNormalizeDictionaryCategory(t *testing.T) {
@@ -109,5 +112,32 @@ func TestDeleteDictionaryCategory_InvalidCategory(t *testing.T) {
 	err := s.DeleteDictionaryCategory(context.Background(), "   ")
 	if !errors.Is(err, ErrInvalidDictionaryCategory) {
 		t.Fatalf("DeleteDictionaryCategory() error = %v, want %v", err, ErrInvalidDictionaryCategory)
+	}
+}
+
+func TestBuildDictionaryListFilter_KeywordEscapedForRegex(t *testing.T) {
+	keyword := "admin+(test)"
+	filter := buildDictionaryListFilter(keyword, "")
+
+	orClause, ok := filter["$or"].([]bson.M)
+	if !ok || len(orClause) != 3 {
+		t.Fatalf("buildDictionaryListFilter() $or malformed, got=%v", filter["$or"])
+	}
+
+	expected := regexp.QuoteMeta(keyword)
+	for _, item := range orClause {
+		for _, value := range item {
+			fieldFilter, ok := value.(bson.M)
+			if !ok {
+				t.Fatalf("field filter malformed, got=%T", value)
+			}
+			gotRegex, ok := fieldFilter["$regex"].(string)
+			if !ok {
+				t.Fatalf("$regex malformed, got=%T", fieldFilter["$regex"])
+			}
+			if gotRegex != expected {
+				t.Fatalf("$regex = %q, want %q", gotRegex, expected)
+			}
+		}
 	}
 }

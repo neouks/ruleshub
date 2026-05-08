@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"regexp"
 	"testing"
 
 	"go.mongodb.org/mongo-driver/bson"
@@ -65,6 +66,43 @@ func TestBuildPOCFindFilter_WithoutCategory(t *testing.T) {
 
 	if _, exists := filter["$or"]; !exists {
 		t.Fatalf("keyword filter should still be present")
+	}
+}
+
+func TestBuildPOCFindFilter_EscapesKeywordAndContentForRegex(t *testing.T) {
+	keyword := "admin+(test)"
+	content := "author: a.b"
+	filter := buildPOCFindFilter(model.POCFilter{
+		Keyword: keyword,
+		Content: content,
+	})
+
+	orClause, ok := filter["$or"].([]bson.M)
+	if !ok || len(orClause) != 2 {
+		t.Fatalf("keyword $or malformed, got=%v", filter["$or"])
+	}
+	for _, item := range orClause {
+		for _, value := range item {
+			fieldFilter, ok := value.(bson.M)
+			if !ok {
+				t.Fatalf("keyword field filter malformed, got=%T", value)
+			}
+			gotRegex, ok := fieldFilter["$regex"].(string)
+			if !ok {
+				t.Fatalf("keyword $regex malformed, got=%T", fieldFilter["$regex"])
+			}
+			if gotRegex != regexp.QuoteMeta(keyword) {
+				t.Fatalf("keyword $regex = %q, want %q", gotRegex, regexp.QuoteMeta(keyword))
+			}
+		}
+	}
+
+	rawContentFilter, ok := filter["raw_content"].(bson.M)
+	if !ok {
+		t.Fatalf("raw_content filter malformed, got=%T", filter["raw_content"])
+	}
+	if gotRegex := rawContentFilter["$regex"]; gotRegex != regexp.QuoteMeta(content) {
+		t.Fatalf("content $regex = %q, want %q", gotRegex, regexp.QuoteMeta(content))
 	}
 }
 

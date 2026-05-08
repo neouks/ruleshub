@@ -3,8 +3,8 @@ server:
 mongodb:
   uri: mongodb://127.0.0.1:27017
   db_name: ruleshub
-  username: mongo
-  password: mongo
+  username: 
+  password: 
   auth_source: admin
 auth:
   secret: "change_this_secret_in_production"

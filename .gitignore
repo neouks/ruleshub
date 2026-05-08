@@ -1,1 +1,25 @@
-cmd/.DS_Store
+# macOS / editor noise
+.DS_Store
+**/.DS_Store
+
+# Logs / local runtime artifacts
+*.log
+server
+tmp/
+
+# Build output
+dist/
+
+# Local resource imports
+resources/Template/
+
+# Frontend workspace artifacts
+ruleshub-frontend/.git/
+ruleshub-frontend/node_modules/
+ruleshub-frontend/dist/
+ruleshub-frontend/.env.local
+ruleshub-frontend/.env.*.local
+
+# Generated assets copied here for Go embedding by `make frontend-build`
+internal/web/dist/*
+!internal/web/dist/README.txt

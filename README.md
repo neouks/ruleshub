@@ -25,9 +25,10 @@ A lightweight security rule management platform.
 
 ## Architecture
 
-- **Engine**: Uses `neutron` for POC scanning.
+- **Engine**: POC scanning currently uses a placeholder runner implementation (for staged integration).
 - **Database**: MongoDB.
 - **API**: Gin framework.
+- **API Docs**: Swagger is distributed offline via `swagger.yaml` / `swagger.json` (and `docs/` copies).
 
 ## API Endpoints
 

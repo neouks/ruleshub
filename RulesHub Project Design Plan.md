@@ -1,22 +1,22 @@
 # RulesHub 系统设计方案
 ## 1. 项目概述
-RulesHub 是一个基于 Go 语言和 MongoDB 开发的安全规则在线管理平台，旨在集中管理 Nuclei POC、指纹识别规则以及各类安全测试字典。项目采用 RESTful API 架构，提供 Swagger 文档，支持规则的增删改查（CRUD）及在线测试功能。
+RulesHub 是一个基于 Go 语言和 MongoDB 开发的安全规则在线管理平台，旨在集中管理 POC、指纹识别规则以及各类安全测试字典。项目采用 RESTful API 架构，提供离线 Swagger 文档（`swagger.yaml` / `swagger.json`），支持规则的增删改查（CRUD）及在线测试功能。
 ## 2. 技术架构
 * **开发语言**: Go (Golang)
 * **数据库**: MongoDB (存储 POC、指纹规则、字典数据)
 * **数据格式**: YAML (规则文件的导入与导出)
 * **API 规范**: RESTful API
-* **API 文档**: Swagger (OpenAPI)
+* **API 文档**: Swagger (OpenAPI，离线分发)
 * **核心依赖**:
-    * Nuclei Engine (用于 POC 测试)
+    * POC 扫描适配层（当前采用占位符实现，后续可替换为真实引擎）
     * Veo Fingerprint Engine (用于指纹测试)
 ## 3. 详细设计
-### 3.1 Nuclei POC 在线管理
+### 3.1 POC 在线管理
 #### 3.1.1 功能需求
 * **导入/解析**: 支持从 GitHub 仓库或本地上传 YAML 文件，解析 `id`, `info` (name, author, severity, description, tags) 等字段。
 * **列表展示**: 前端展示 POC 名称、作者、危害等级、标签等，支持多维度筛选与检索。
 * **在线编辑**: 提供 YAML 编辑器，支持在线修改 POC 内容。
-* **在线测试**: 输入目标 URL，调用 Nuclei 引擎执行当前 POC 并返回结果。
+* **在线测试**: 输入目标 URL，调用 POC 扫描适配层执行当前 POC 并返回结果（当前为占位符实现）。
 #### 3.1.2 数据模型 (MongoDB Collection: `pocs`)
 ```json
 {
@@ -37,7 +37,7 @@ RulesHub 是一个基于 Go 语言和 MongoDB 开发的安全规则在线管理�
 ```
 #### 3.1.3 关键技术点
 * 使用 `gopkg.in/yaml.v3` 解析 YAML。
-* 集成 Nuclei 官方库 `github.com/projectdiscovery/nuclei/v3/pkg/nuclei` 进行在线扫描测试。
+* 封装 `POCScanner` 接口，当前使用占位符实现；后续可替换为 Nuclei/Neutron 等真实扫描引擎。
 ### 3.2 指纹规则在线管理
 #### 3.2.1 功能需求
 * **解析/入库**: 解析 Veo 格式的 `finger.yaml`，将每个指纹项作为独立记录存入数据库。
@@ -79,8 +79,8 @@ RulesHub 是一个基于 Go 语言和 MongoDB 开发的安全规则在线管理�
 ```
 ## 4. API 接口设计 (RESTful)
 ### 4.1 通用
-* `GET /swagger/*`: API 文档
-### 4.2 Nuclei POCs
+* 离线 API 文档：`swagger.yaml`、`swagger.json`（仓库根目录与 `docs/` 目录）
+### 4.2 POCs
 * `GET /api/v1/pocs`: 获取 POC 列表 (支持分页、筛选)
 * `GET /api/v1/pocs/:id`: 获取详情
 * `POST /api/v1/pocs`: 新增/导入 POC
@@ -115,9 +115,11 @@ ruleshub/
 │   │   ├── finger_service.go
 │   │   └── dict_service.go
 │   └── engine/          # 规则引擎封装
-│       ├── nuclei_runner.go
+│       ├── poc_runner.go
 │       └── veo_runner.go
 ├── pkg/                 # 公共包 (Utils, Logger)
+├── frontend/            # 前端源码
+│   └── src/
 ├── docs/                # Swagger 文档
 └── go.mod
 ```
@@ -128,7 +130,7 @@ ruleshub/
     * 实现 MongoDB 的 CRUD 操作。
     * 开发 Service 层解析 YAML 逻辑。
 3. **引擎集成**:
-    * 集成 Nuclei 库实现 POC 测试。
+    * 先实现 POC 扫描占位符适配器，保留统一接口，后续平滑替换真实引擎。
     * 移植/引用 Veo 指纹引擎代码。
 4. **API 开发**: 使用 Gin 或 Echo 框架实现 RESTful 接口。
-5. **文档与测试**: 生成 Swagger 文档，进行接口测试。
+5. **文档与测试**: 维护离线 Swagger 文档（`swagger.yaml` / `swagger.json`），进行接口测试。

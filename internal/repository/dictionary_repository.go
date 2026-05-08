@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"go.mongodb.org/mongo-driver/bson"
+	"go.mongodb.org/mongo-driver/mongo/options"
 	"ruleshub/internal/model"
 )
 
@@ -41,6 +42,33 @@ func (r *DictionaryRepository) ListTypes(ctx context.Context) ([]string, error) 
 
 	sort.Strings(types)
 	return types, nil
+}
+
+func (r *DictionaryRepository) FindByName(ctx context.Context, name string) (*model.Dictionary, error) {
+	var dict model.Dictionary
+	err := r.collection.FindOne(
+		ctx,
+		bson.M{"name": name},
+		options.FindOne().SetSort(bson.D{
+			{Key: "updated_at", Value: -1},
+			{Key: "_id", Value: -1},
+		}),
+	).Decode(&dict)
+	if err != nil {
+		return nil, err
+	}
+	return &dict, nil
+}
+
+func (r *DictionaryRepository) List(ctx context.Context, filter bson.M, limit, skip int64) ([]*model.Dictionary, error) {
+	opts := options.Find().
+		SetLimit(limit).
+		SetSkip(skip).
+		SetSort(bson.D{
+			{Key: "updated_at", Value: -1},
+			{Key: "_id", Value: -1},
+		})
+	return r.ListWithOpts(ctx, filter, opts)
 }
 
 func (r *DictionaryRepository) CountByType(ctx context.Context, dictType string) (int64, error) {

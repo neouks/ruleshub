@@ -2,8 +2,12 @@ package engine
 
 import (
 	"crypto/tls"
+	"errors"
+	"fmt"
 	"io"
 	"net/http"
+	"net/url"
+	"path"
 	"regexp"
 	"strings"
 	"time"
@@ -13,18 +17,36 @@ import (
 
 // VeoRunner 引擎实现
 type VeoRunner struct {
-	client    *http.Client
-	functions map[string]govaluate.ExpressionFunction
+	client       *http.Client
+	functions    map[string]govaluate.ExpressionFunction
+	maxBodyBytes int64
+}
+
+const (
+	defaultVeoHTTPTimeout   = 10 * time.Second
+	defaultVeoMaxBodyBytes  = 2 << 20 // 2 MiB
+	maxFingerprintURLCount  = 50
+	maxFingerprintPathCount = 50
+)
+
+type veoResponseContext struct {
+	targetURL  string
+	body       string
+	title      string
+	server     string
+	header     http.Header
+	statusCode int
 }
 
 func NewVeoRunner() *VeoRunner {
 	v := &VeoRunner{
 		client: &http.Client{
-			Timeout: 10 * time.Second,
+			Timeout: defaultVeoHTTPTimeout,
 			Transport: &http.Transport{
 				TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
 			},
 		},
+		maxBodyBytes: defaultVeoMaxBodyBytes,
 	}
 	v.initFunctions()
 	return v
@@ -95,64 +117,98 @@ func (v *VeoRunner) initFunctions() {
 			matched, _ := regexp.MatchString(pattern, source)
 			return matched, nil
 		},
-		// title and server depend on request context, so they are dynamic.
-		// However, govaluate functions don't support closure context easily unless we rebuild map.
-		// Wait, "title" and "server" access 'title' and 'server' variables from Scan scope.
-		// This is why they were inside Scan.
-		// To fix this, we need to pass parameters into the expression, not closure.
-		// BUT the DSL usage is `title('...')`. govaluate functions receive args.
-		// If the DSL was `title == '...'` it would be parameter.
-		// Since it is a function call `title('foo')`, the function needs access to the actual title.
-		// We can pass title/server as PARAMETERS to Evaluate, and the function can retrieve them from args?
-		// No, ExpressionFunction only gets args passed in the DSL call.
-
-		// Alternative: define generic helper functions here, and context-aware ones in Scan?
-		// Or keep context-aware ones in Scan and merge?
 	}
 }
 
-func (v *VeoRunner) Scan(target string, dsl []string) (bool, error) {
-	resp, err := v.client.Get(target)
+func (v *VeoRunner) Scan(target string, dsl []string, paths []string, condition string) (bool, error) {
+	urls := buildFingerprintRequestURLs(target, paths)
+	if len(urls) == 0 {
+		return false, fmt.Errorf("no valid fingerprint target URL")
+	}
+
+	var lastErr error
+	for _, requestURL := range urls {
+		respCtx, err := v.fetchResponseContext(requestURL)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+
+		if v.evaluateDSL(respCtx, dsl, condition) {
+			return true, nil
+		}
+	}
+
+	if lastErr != nil {
+		return false, lastErr
+	}
+	return false, nil
+}
+
+func (v *VeoRunner) fetchResponseContext(targetURL string) (*veoResponseContext, error) {
+	if err := validateFingerprintRequestURL(targetURL); err != nil {
+		return nil, err
+	}
+	client := v.client
+	if client == nil {
+		client = http.DefaultClient
+	}
+
+	resp, err := client.Get(targetURL)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	defer resp.Body.Close()
 
-	// 读取Body
-	bodyBytes, err := io.ReadAll(resp.Body)
+	maxBodyBytes := v.maxBodyBytes
+	if maxBodyBytes <= 0 {
+		maxBodyBytes = defaultVeoMaxBodyBytes
+	}
+	limitedBody := &io.LimitedReader{R: resp.Body, N: maxBodyBytes + 1}
+	bodyBytes, err := io.ReadAll(limitedBody)
 	if err != nil {
-		return false, err
+		return nil, err
+	}
+	if int64(len(bodyBytes)) > maxBodyBytes {
+		return nil, fmt.Errorf("fingerprint response body exceeds %d bytes", maxBodyBytes)
 	}
 	body := string(bodyBytes)
 
-	// 提取Title (简单正则)
 	title := ""
-	re := regexp.MustCompile(`(?i)<title>(.*?)</title>`)
-	matches := re.FindStringSubmatch(body)
-	if len(matches) > 1 {
+	titleRegex := regexp.MustCompile(`(?i)<title>(.*?)</title>`)
+	if matches := titleRegex.FindStringSubmatch(body); len(matches) > 1 {
 		title = matches[1]
 	}
 
-	// 提取Server
-	server := resp.Header.Get("Server")
+	return &veoResponseContext{
+		targetURL:  targetURL,
+		body:       body,
+		title:      title,
+		server:     resp.Header.Get("Server"),
+		header:     resp.Header,
+		statusCode: resp.StatusCode,
+	}, nil
+}
 
-	// 构造参数
-	parameters := map[string]interface{}{
-		"body":        body,
-		"title_var":   title, // expose as variable if needed
-		"server_var":  server,
-		"status_code": resp.StatusCode,
-		"header":      resp.Header,
-		"url":         target,
+func (v *VeoRunner) evaluateDSL(respCtx *veoResponseContext, dsl []string, condition string) bool {
+	if len(dsl) == 0 {
+		return false
 	}
 
-	// 复制基础函数并添加上下文相关函数
+	parameters := map[string]interface{}{
+		"body":        respCtx.body,
+		"title_var":   respCtx.title,
+		"server_var":  respCtx.server,
+		"status_code": respCtx.statusCode,
+		"header":      respCtx.header,
+		"url":         respCtx.targetURL,
+	}
+
 	functions := make(map[string]govaluate.ExpressionFunction, len(v.functions)+4)
 	for k, f := range v.functions {
 		functions[k] = f
 	}
 
-	// 添加上下文相关函数
 	functions["title"] = func(args ...interface{}) (interface{}, error) {
 		if len(args) == 0 {
 			return false, nil
@@ -161,7 +217,7 @@ func (v *VeoRunner) Scan(target string, dsl []string) (bool, error) {
 		if !ok {
 			return false, nil
 		}
-		return strings.Contains(strings.ToLower(title), strings.ToLower(target)), nil
+		return strings.Contains(strings.ToLower(respCtx.title), strings.ToLower(target)), nil
 	}
 
 	functions["server"] = func(args ...interface{}) (interface{}, error) {
@@ -172,7 +228,7 @@ func (v *VeoRunner) Scan(target string, dsl []string) (bool, error) {
 		if !ok {
 			return false, nil
 		}
-		return strings.Contains(strings.ToLower(server), strings.ToLower(target)), nil
+		return strings.Contains(strings.ToLower(respCtx.server), strings.ToLower(target)), nil
 	}
 
 	functions["header"] = func(args ...interface{}) (interface{}, error) {
@@ -184,7 +240,7 @@ func (v *VeoRunner) Scan(target string, dsl []string) (bool, error) {
 			return false, nil
 		}
 
-		val := resp.Header.Get(key)
+		val := respCtx.header.Get(key)
 		if val == "" {
 			return false, nil
 		}
@@ -198,25 +254,144 @@ func (v *VeoRunner) Scan(target string, dsl []string) (bool, error) {
 		return true, nil
 	}
 
+	// TODO: icon hash detection is not implemented yet.
 	functions["icon"] = func(args ...interface{}) (interface{}, error) {
 		return false, nil
 	}
 
-	for _, rule := range dsl {
-		expr, err := govaluate.NewEvaluableExpressionWithFunctions(rule, functions)
-		if err != nil {
-			// Skip invalid rules
-			// fmt.Printf("Invalid DSL: %s, error: %v\n", rule, err)
-			continue
+	isAND := strings.EqualFold(strings.TrimSpace(condition), "and")
+	if isAND {
+		for _, rule := range dsl {
+			if !v.evaluateRule(rule, functions, parameters) {
+				return false
+			}
 		}
-		result, err := expr.Evaluate(parameters)
-		if err != nil {
-			continue
-		}
-		if resBool, ok := result.(bool); ok && resBool {
-			return true, nil
-		}
+		return true
 	}
 
-	return false, nil
+	for _, rule := range dsl {
+		if v.evaluateRule(rule, functions, parameters) {
+			return true
+		}
+	}
+	return false
+}
+
+func (v *VeoRunner) evaluateRule(rule string, functions map[string]govaluate.ExpressionFunction, parameters map[string]interface{}) bool {
+	rule = strings.TrimSpace(rule)
+	if rule == "" {
+		return false
+	}
+
+	expr, err := govaluate.NewEvaluableExpressionWithFunctions(rule, functions)
+	if err != nil {
+		return false
+	}
+	result, err := expr.Evaluate(parameters)
+	if err != nil {
+		return false
+	}
+	resBool, ok := result.(bool)
+	return ok && resBool
+}
+
+func buildFingerprintRequestURLs(target string, paths []string) []string {
+	target = strings.TrimSpace(target)
+	if target == "" {
+		return nil
+	}
+
+	seen := make(map[string]struct{})
+	out := make([]string, 0, len(paths)+1)
+
+	appendURL := func(raw string) {
+		raw = strings.TrimSpace(raw)
+		if raw == "" {
+			return
+		}
+		if len(out) >= maxFingerprintURLCount {
+			return
+		}
+		if err := validateFingerprintRequestURL(raw); err != nil {
+			return
+		}
+		if _, exists := seen[raw]; exists {
+			return
+		}
+		seen[raw] = struct{}{}
+		out = append(out, raw)
+	}
+
+	if len(paths) == 0 {
+		appendURL(target)
+		return out
+	}
+
+	baseURL, err := url.Parse(target)
+	if err != nil {
+		appendURL(target)
+		return out
+	}
+
+	for idx, rawPath := range paths {
+		if idx >= maxFingerprintPathCount {
+			break
+		}
+		candidate, joinErr := joinTargetAndFingerprintPath(baseURL, rawPath)
+		if joinErr != nil {
+			continue
+		}
+		appendURL(candidate)
+	}
+
+	if len(out) == 0 {
+		appendURL(target)
+	}
+	return out
+}
+
+func validateFingerprintRequestURL(rawURL string) error {
+	parsed, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil {
+		return err
+	}
+	if parsed.Scheme != "http" && parsed.Scheme != "https" {
+		return fmt.Errorf("unsupported URL scheme: %s", parsed.Scheme)
+	}
+	if parsed.Host == "" {
+		return errors.New("missing URL host")
+	}
+	return nil
+}
+
+func joinTargetAndFingerprintPath(baseURL *url.URL, rawPath string) (string, error) {
+	rawPath = strings.TrimSpace(rawPath)
+	if rawPath == "" {
+		return baseURL.String(), nil
+	}
+
+	parsedPathURL, err := url.Parse(rawPath)
+	if err == nil && parsedPathURL.IsAbs() {
+		return parsedPathURL.String(), nil
+	}
+
+	if baseURL == nil || baseURL.Scheme == "" || baseURL.Host == "" {
+		return "", errors.New("invalid target url")
+	}
+
+	cloned := *baseURL
+	if strings.HasPrefix(rawPath, "/") {
+		cloned.Path = path.Clean(rawPath)
+	} else {
+		basePath := cloned.Path
+		if basePath == "" {
+			basePath = "/"
+		}
+		cloned.Path = path.Clean(path.Join(basePath, rawPath))
+	}
+
+	cloned.RawPath = ""
+	cloned.RawQuery = ""
+	cloned.Fragment = ""
+	return cloned.String(), nil
 }

@@ -5,6 +5,7 @@ import (
 	"ruleshub/internal/api/handler"
 	"ruleshub/internal/api/middleware"
 	"ruleshub/internal/config"
+	"ruleshub/internal/web"
 )
 
 func SetupRouter(cfg config.AuthConfig, pocHandler *handler.POCHandler, fingerprintHandler *handler.FingerprintHandler, dictHandler *handler.DictionaryHandler, dashboardHandler *handler.DashboardHandler, taskHandler *handler.TaskHandler, authHandler *handler.AuthHandler, importHandler *handler.ImportHandler) *gin.Engine {
@@ -75,9 +76,12 @@ func SetupRouter(cfg config.AuthConfig, pocHandler *handler.POCHandler, fingerpr
 		protected.GET("/dictionaries/export", importHandler.ExportDictionaries)
 
 		// Task routes
+		protected.GET("/scans", taskHandler.List)
 		protected.POST("/scans", taskHandler.Create)
 		protected.GET("/scans/:id", taskHandler.Get)
 	}
+
+	registerFrontendRoutes(r, web.Dist())
 
 	return r
 }

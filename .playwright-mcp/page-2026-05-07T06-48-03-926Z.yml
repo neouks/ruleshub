@@ -1,0 +1,167 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e45]:
+    - generic [ref=e46]:
+      - generic [ref=e48] [cursor=pointer]:
+        - img "RulesHub" [ref=e49]
+        - generic [ref=e50]: RulsHub
+      - generic [ref=e51]:
+        - generic [ref=e52]: Security Console
+        - generic [ref=e53] [cursor=pointer]:
+          - img "user" [ref=e54]:
+            - img [ref=e55]
+          - text: Admin
+          - img "down" [ref=e57]:
+            - img [ref=e58]
+    - generic [ref=e61]:
+      - generic [ref=e62] [cursor=pointer]: 数据看板
+      - generic [ref=e63] [cursor=pointer]: POC列表
+      - generic [ref=e64] [cursor=pointer]: 产品指纹
+      - generic [ref=e65] [cursor=pointer]: 字典管理
+      - generic [ref=e66] [cursor=pointer]: 扫描任务
+    - main [ref=e67]:
+      - generic [ref=e69]:
+        - generic [ref=e70]:
+          - generic [ref=e72]:
+            - heading "态势总览" [level=2] [ref=e73]
+            - paragraph [ref=e74]: POC规则、指纹资产与扫描节点运行概览
+          - generic [ref=e76]:
+            - generic [ref=e77] [cursor=pointer]:
+              - generic [ref=e78]:
+                - radio "近 7 天" [checked]
+              - generic [ref=e79]: 近 7 天
+            - generic [ref=e80] [cursor=pointer]:
+              - generic [ref=e81]:
+                - radio "近 30 天"
+              - generic [ref=e82]: 近 30 天
+        - generic [ref=e83]:
+          - generic [ref=e84]:
+            - generic [ref=e85] [cursor=pointer]:
+              - generic [ref=e86]:
+                - generic [ref=e87]: POC 总数
+                - img "security-scan" [ref=e89]:
+                  - img [ref=e90]
+              - generic [ref=e92]:
+                - generic [ref=e93]: "13059"
+                - generic [ref=e94]: 条
+              - generic [ref=e95]: +12% 较上月
+            - generic [ref=e96] [cursor=pointer]:
+              - generic [ref=e97]:
+                - generic [ref=e98]: 近7天新增POC
+                - img "file-search" [ref=e100]:
+                  - img [ref=e101]
+              - generic [ref=e103]:
+                - generic [ref=e104]: "13059"
+                - generic [ref=e105]: 条
+              - generic [ref=e106]: +5% 较上月
+            - generic [ref=e107] [cursor=pointer]:
+              - generic [ref=e108]:
+                - generic [ref=e109]: 产品指纹库
+                - img "scan" [ref=e111]:
+                  - img [ref=e112]
+              - generic [ref=e114]:
+                - generic [ref=e115]: "734"
+                - generic [ref=e116]: 条
+              - generic [ref=e117]: "-2% 较上月"
+            - generic [ref=e118] [cursor=pointer]:
+              - generic [ref=e119]:
+                - generic [ref=e120]: 近7天新增指纹
+                - img "dashboard" [ref=e122]:
+                  - img [ref=e123]
+              - generic [ref=e125]:
+                - generic [ref=e126]: "734"
+                - generic [ref=e127]: 条
+              - generic [ref=e128]: +20% 较上月
+            - generic [ref=e129] [cursor=pointer]:
+              - generic [ref=e130]:
+                - generic [ref=e131]: 字典总数
+                - img "radar-chart" [ref=e133]:
+                  - img [ref=e134]
+              - generic [ref=e136]:
+                - generic [ref=e137]: "4"
+                - generic [ref=e138]: 个
+              - generic [ref=e139]: +8% 较上月
+          - generic [ref=e140]:
+            - generic [ref=e141]:
+              - generic [ref=e143]: POC 严重程度分布
+              - generic [ref=e146]:
+                - generic "POC严重程度分布图" [ref=e147]:
+                  - img [ref=e148]:
+                    - generic "严重 2249 条 17%" [ref=e150]
+                    - generic "高危 3251 条 25%" [ref=e151]
+                    - generic "中危 2684 条 21%" [ref=e152]
+                    - generic "低危 368 条 3%" [ref=e153]
+                    - generic "信息 4444 条 34%" [ref=e154]
+                    - generic "未知 63 条 <1%" [ref=e155]
+                    - generic [ref=e156]: "13059"
+                    - generic [ref=e157]: 条 POC
+                - generic [ref=e158]:
+                  - generic [ref=e159]:
+                    - generic [ref=e161]: 严重
+                    - generic [ref=e162]:
+                      - generic [ref=e163]: "2249"
+                      - generic [ref=e164]: 17%
+                  - generic [ref=e165]:
+                    - generic [ref=e167]: 高危
+                    - generic [ref=e168]:
+                      - generic [ref=e169]: "3251"
+                      - generic [ref=e170]: 25%
+                  - generic [ref=e171]:
+                    - generic [ref=e173]: 中危
+                    - generic [ref=e174]:
+                      - generic [ref=e175]: "2684"
+                      - generic [ref=e176]: 21%
+                  - generic [ref=e177]:
+                    - generic [ref=e179]: 低危
+                    - generic [ref=e180]:
+                      - generic [ref=e181]: "368"
+                      - generic [ref=e182]: 3%
+                  - generic [ref=e183]:
+                    - generic [ref=e185]: 信息
+                    - generic [ref=e186]:
+                      - generic [ref=e187]: "4444"
+                      - generic [ref=e188]: 34%
+                  - generic [ref=e189]:
+                    - generic [ref=e191]: 未知
+                    - generic [ref=e192]:
+                      - generic [ref=e193]: "63"
+                      - generic [ref=e194]: <1%
+            - generic [ref=e195]:
+              - generic [ref=e196]:
+                - generic [ref=e197]: 最新 POC
+                - generic [ref=e199] [cursor=pointer]:
+                  - text: 更多
+                  - img "right" [ref=e200]:
+                    - img [ref=e201]
+              - generic [ref=e204]:
+                - generic [ref=e205]:
+                  - generic [ref=e206]:
+                    - generic [ref=e207]: CNVD-2019-27717-齐治堡垒机/H3C-SecPath-运维审计系统php-unauth远程命令执行
+                    - generic [ref=e208]:
+                      - generic [ref=e209]: 2026-05-07 01:12
+                      - generic [ref=e210]: CNVD-2019-27717-shterm-jumpserver-or-h3c-secparh-data-provider-php-unauth-rce
+                  - generic [ref=e212]: 严重
+                - generic [ref=e213]:
+                  - generic [ref=e214]:
+                    - generic [ref=e215]: 飞鱼星企业级智能上网行为管理系统 send_order.cgi 前台RCE漏洞
+                    - generic [ref=e216]:
+                      - generic [ref=e217]: 2026-05-07 01:12
+                      - generic [ref=e218]: flying-fish-send-order-cgi-rce
+                  - generic [ref=e220]: 严重
+                - generic [ref=e221]:
+                  - generic [ref=e222]:
+                    - generic [ref=e223]: 锐捷交换机 WEB 管理系统 EXCU_SHELL信息泄露
+                    - generic [ref=e224]:
+                      - generic [ref=e225]: 2026-05-07 01:12
+                      - generic [ref=e226]: ruijie-switch-excu-shell-infoleak
+                  - generic [ref=e228]: 高危
+                - generic [ref=e229]:
+                  - generic [ref=e230]:
+                    - generic [ref=e231]: 锐捷 smartWeb 越权获取管理员密码漏洞
+                    - generic [ref=e232]:
+                      - generic [ref=e233]: 2026-05-07 01:12
+                      - generic [ref=e234]: ruijie-smartweb-web-xml-webuser-infoleak
+                  - generic [ref=e236]: 高危
+  - generic [ref=e238]:
+    - img "check-circle" [ref=e239]:
+      - img [ref=e240]
+    - text: 登录成功

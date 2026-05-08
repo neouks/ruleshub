@@ -12,6 +12,7 @@ type Fingerprint struct {
 	DSL       []string           `bson:"dsl" json:"dsl"`
 	Tags      []string           `bson:"tags" json:"tags"`
 	Path      []string           `bson:"path" json:"path"`
+	Condition string             `bson:"condition,omitempty" json:"condition,omitempty"`
 	CreatedAt time.Time          `bson:"created_at" json:"created_at"`
 	UpdatedAt time.Time          `bson:"updated_at" json:"updated_at"`
 }
@@ -22,7 +23,9 @@ func (f *Fingerprint) SetCreatedAt(t time.Time)    { f.CreatedAt = t }
 func (f *Fingerprint) SetUpdatedAt(t time.Time)    { f.UpdatedAt = t }
 
 type FingerprintFilter struct {
-	Keyword  string
-	Page     int64
-	PageSize int64
+	Keyword   string
+	Page      int64
+	PageSize  int64
+	SortField string
+	SortOrder int
 }

@@ -16,8 +16,6 @@ import (
 	"ruleshub/internal/repository"
 	"ruleshub/internal/service"
 	"ruleshub/pkg/logger"
-
-	_ "ruleshub/docs"
 )
 
 // @title RulesHub API
@@ -78,6 +76,7 @@ func main() {
 	fingerprintRepo := repository.NewFingerprintRepository(db)
 	dictRepo := repository.NewDictionaryRepository(db)
 	dictCategoryRepo := repository.NewDictionaryCategoryRepository(db)
+	taskRepo := repository.NewTaskRepository(db)
 
 	// Ensure indexes (explicit; avoid hidden goroutine side effects)
 	idxCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -97,6 +96,9 @@ func main() {
 	if err := dictCategoryRepo.EnsureIndexes(idxCtx); err != nil {
 		slog.Error("Failed to ensure Dictionary category indexes", slog.String("error", err.Error()))
 	}
+	if err := taskRepo.EnsureIndexes(idxCtx); err != nil {
+		slog.Error("Failed to ensure Task indexes", slog.String("error", err.Error()))
+	}
 
 	// Dependencies
 	pocRunner := engine.NewPOCRunner()
@@ -113,9 +115,15 @@ func main() {
 	dashboardService := service.NewDashboardService(pocRepo, fingerprintRepo, dictRepo)
 	dashboardHandler := handler.NewDashboardHandler(dashboardService)
 
-	taskRepo := repository.NewTaskRepository(db)
 	taskService := service.NewTaskService(cfg.Redis, taskRepo, pocService, fingerprintService)
 	taskService.Start()
+	defer func() {
+		stopCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := taskService.Stop(stopCtx); err != nil {
+			slog.Warn("Failed to stop task service cleanly", slog.String("error", err.Error()))
+		}
+	}()
 	taskHandler := handler.NewTaskHandler(taskService)
 
 	authService := service.NewAuthService(cfg.Auth)

@@ -2,8 +2,11 @@ package repository
 
 import (
 	"context"
+	"regexp"
+	"strings"
 
 	"go.mongodb.org/mongo-driver/bson"
+	"go.mongodb.org/mongo-driver/mongo/options"
 	"ruleshub/internal/model"
 )
 
@@ -23,8 +26,9 @@ func (r *FingerprintRepository) EnsureIndexes(ctx context.Context) error {
 
 func (r *FingerprintRepository) Find(ctx context.Context, f model.FingerprintFilter) ([]*model.Fingerprint, int64, error) {
 	filter := bson.M{}
-	if f.Keyword != "" {
-		filter["name"] = bson.M{"$regex": f.Keyword, "$options": "i"}
+	keyword := strings.TrimSpace(f.Keyword)
+	if keyword != "" {
+		filter["name"] = bson.M{"$regex": regexp.QuoteMeta(keyword), "$options": "i"}
 	}
 
 	total, err := r.Count(ctx, filter)
@@ -33,7 +37,14 @@ func (r *FingerprintRepository) Find(ctx context.Context, f model.FingerprintFil
 	}
 
 	skip := (f.Page - 1) * f.PageSize
-	items, err := r.List(ctx, filter, f.PageSize, skip)
+	opts := options.Find().SetLimit(f.PageSize).SetSkip(skip)
+	if f.SortField != "" {
+		opts.SetSort(bson.D{{Key: f.SortField, Value: f.SortOrder}})
+	} else {
+		opts.SetSort(bson.D{{Key: "updated_at", Value: -1}})
+	}
+
+	items, err := r.ListWithOpts(ctx, filter, opts)
 	if err != nil {
 		return nil, 0, err
 	}

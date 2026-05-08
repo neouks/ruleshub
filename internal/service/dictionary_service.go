@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -59,23 +60,28 @@ func (s *DictionaryService) CreateDictionary(ctx context.Context, name, rawCateg
 	return dict, nil
 }
 
-func (s *DictionaryService) ListDictionaries(ctx context.Context, page, pageSize int64, keyword, rawCategory string) ([]*model.Dictionary, error) {
+func (s *DictionaryService) ListDictionaries(ctx context.Context, page, pageSize int64, keyword, rawCategory string) ([]*model.Dictionary, int64, error) {
 	category := normalizeDictionaryCategory(rawCategory)
 	if strings.TrimSpace(rawCategory) != "" && category == "" {
-		return nil, ErrInvalidDictionaryCategory
+		return nil, 0, ErrInvalidDictionaryCategory
 	}
 
 	filter := buildDictionaryListFilter(keyword, category)
+	total, err := s.repo.Count(ctx, filter)
+	if err != nil {
+		return nil, 0, err
+	}
+
 	skip := (page - 1) * pageSize
 	dicts, err := s.repo.List(ctx, filter, pageSize, skip)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 
 	for _, dict := range dicts {
 		enrichDictionaryModel(dict)
 	}
-	return dicts, nil
+	return dicts, total, nil
 }
 
 func (s *DictionaryService) UpdateDictionary(ctx context.Context, id, name, rawCategory, desc string, content []string, contentText string) (*model.Dictionary, error) {
@@ -120,6 +126,29 @@ func (s *DictionaryService) GetDictionary(ctx context.Context, id string) (*mode
 	}
 	enrichDictionaryModel(dict)
 	return dict, nil
+}
+
+func (s *DictionaryService) GetDictionaryByName(ctx context.Context, name string) (*model.Dictionary, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil, mongo.ErrNoDocuments
+	}
+
+	dict, err := s.repo.FindByName(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	enrichDictionaryModel(dict)
+	return dict, nil
+}
+
+func (s *DictionaryService) GetDictionaryByNameRaw(ctx context.Context, name string) (*model.Dictionary, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil, mongo.ErrNoDocuments
+	}
+
+	return s.repo.FindByName(ctx, name)
 }
 
 func (s *DictionaryService) ListDictionaryCategories(ctx context.Context, keyword string) ([]string, error) {
@@ -273,12 +302,14 @@ func buildDictionaryListFilter(keyword, category string) bson.M {
 		})
 	}
 
+	keyword = strings.TrimSpace(keyword)
 	if keyword != "" {
+		escapedKeyword := regexp.QuoteMeta(keyword)
 		conditions = append(conditions, bson.M{
 			"$or": []bson.M{
-				{"name": bson.M{"$regex": keyword, "$options": "i"}},
-				{"type": bson.M{"$regex": keyword, "$options": "i"}},
-				{"category": bson.M{"$regex": keyword, "$options": "i"}},
+				{"name": bson.M{"$regex": escapedKeyword, "$options": "i"}},
+				{"type": bson.M{"$regex": escapedKeyword, "$options": "i"}},
+				{"category": bson.M{"$regex": escapedKeyword, "$options": "i"}},
 			},
 		})
 	}

@@ -40,3 +40,10 @@ func (t *Task) SetID(id primitive.ObjectID) { t.ID = id }
 func (t *Task) GetID() primitive.ObjectID   { return t.ID }
 func (t *Task) SetCreatedAt(tm time.Time)   { t.CreatedAt = tm }
 func (t *Task) SetUpdatedAt(tm time.Time)   { t.UpdatedAt = tm }
+
+type TaskFilter struct {
+	Status   TaskStatus
+	Keyword  string
+	Page     int64
+	PageSize int64
+}

@@ -928,7 +928,7 @@ paths:
             $ref: "#/definitions/POCShareCreateRequest"
           x-example:
             expire_hours: 6
-            frontend_base_url: "http://localhost:5173"
+            frontend_base_url: "https://rules.example"
       responses:
         "200":
           description: Success
@@ -941,8 +941,8 @@ paths:
               data:
                 poc_id: "64f1c2d3e4a5b6c7d8e9f012"
                 share_token: "EhOttkJdubpUbb4XHXo1YYA7uzak2LJq"
-                share_url: "http://localhost:5173/poc/64f1c2d3e4a5b6c7d8e9f012?share_token=EhOttkJdubpUbb4XHXo1YYA7uzak2LJq"
-                share_api_url: "http://localhost:8081/api/v1/pocs/64f1c2d3e4a5b6c7d8e9f012/share?token=EhOttkJdubpUbb4XHXo1YYA7uzak2LJq"
+                share_url: "https://rules.example/poc/64f1c2d3e4a5b6c7d8e9f012?share_token=EhOttkJdubpUbb4XHXo1YYA7uzak2LJq"
+                share_api_url: "https://rules.example/api/v1/pocs/64f1c2d3e4a5b6c7d8e9f012/share?token=EhOttkJdubpUbb4XHXo1YYA7uzak2LJq"
                 expires_at: "2026-02-12 14:00:00"
                 expire_hours: 6
         "400":
@@ -2285,44 +2285,37 @@ paths:
   /api/v1/dictionaries/export:
     get:
       tags: [Import/Export]
-      summary: Export Dictionaries
-      description: Export dictionaries as JSON array (no response wrapper).
+      summary: Export Dictionary
+      description: Export dictionary by exact name as plain text (.txt), one dictionary entry per line.
       security:
         - BearerAuth: []
       produces:
-        - application/json
+        - text/plain
       parameters:
-        - name: keyword
+        - name: name
           in: query
           type: string
-          required: false
-          description: Filter by keyword
-          x-example: password
-        - name: category
-          in: query
-          type: string
-          required: false
-          description: Filter by dictionary category
-          x-example: password
+          required: true
+          description: Dictionary name (exact match)
+          x-example: common-passwords
       responses:
         "200":
           description: OK
           schema:
-            type: array
-            items:
-              $ref: "#/definitions/Dictionary"
+            type: string
+          examples:
+            text/plain: |
+              actuator
+              gateway/actuator
+        "400":
+          description: Invalid request
+          schema:
+            $ref: "#/definitions/ErrorResponse"
           examples:
             application/json:
-              - id: "64f1c2d3e4a5b6c7d8e9d222"
-                name: "common-passwords"
-                category: "password"
-                type: "password"
-                content: ["admin", "admin123"]
-                content_text: "admin\nadmin123"
-                count: 2
-                description: "Common passwords"
-                created_at: "2025-01-01T00:00:00Z"
-                updated_at: "2025-01-02T00:00:00Z"
+              code: 400
+              msg: Dictionary name is required
+              data: "empty dictionary name"
         "401":
           description: Unauthorized
           schema:
@@ -2332,14 +2325,23 @@ paths:
               code: 401
               msg: Invalid or expired token
               data: ""
+        "404":
+          description: Dictionary not found
+          schema:
+            $ref: "#/definitions/ErrorResponse"
+          examples:
+            application/json:
+              code: 404
+              msg: Dictionary not found
+              data: ""
         "500":
-          description: Failed to export Dictionaries
+          description: Failed to export dictionary
           schema:
             $ref: "#/definitions/ErrorResponse"
           examples:
             application/json:
               code: 500
-              msg: Failed to export Dictionaries
+              msg: Failed to export dictionary
               data: "internal error"
   /api/v1/scans:
     post:
@@ -2765,7 +2767,7 @@ definitions:
         description: Link expiration in hours. Default 6.
       frontend_base_url:
         type: string
-        description: Optional frontend base URL used to build share_url. Default http://localhost:5173
+        description: Optional frontend base URL used to build share_url. Defaults to current request origin.
   POCShareCreateResponse:
     type: object
     properties:

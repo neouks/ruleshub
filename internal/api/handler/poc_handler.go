@@ -20,14 +20,37 @@ type POCHandler struct {
 	service *service.POCService
 }
 
-const defaultPOCShareFrontendBaseURL = "http://localhost:5173"
 const defaultPOCShareExpireHours = 6
+
+var pocSortFieldAliases = map[string]string{
+	"created_at":    "created_at",
+	"updated_at":    "updated_at",
+	"template_id":   "template_id",
+	"source":        "source",
+	"file_path":     "file_path",
+	"name":          "info.name",
+	"info.name":     "info.name",
+	"severity":      "info.severity",
+	"info.severity": "info.severity",
+	"author":        "info.author",
+	"info.author":   "info.author",
+}
 
 type POCResponse struct {
 	ID         primitive.ObjectID `json:"id"`
 	TemplateID string             `json:"template_id"`
 	Info       model.POCInfo      `json:"info"`
 	RawContent string             `json:"raw_content"`
+	Source     string             `json:"source"`
+	FilePath   string             `json:"file_path"`
+	CreatedAt  string             `json:"created_at"`
+	UpdatedAt  string             `json:"updated_at"`
+}
+
+type POCSummaryResponse struct {
+	ID         primitive.ObjectID `json:"id"`
+	TemplateID string             `json:"template_id"`
+	Info       model.POCInfo      `json:"info"`
 	Source     string             `json:"source"`
 	FilePath   string             `json:"file_path"`
 	CreatedAt  string             `json:"created_at"`
@@ -262,7 +285,7 @@ func (h *POCHandler) DeleteCategory(c *gin.Context) {
 // @Param tags query string false "Filter by tags"
 // @Param sort_field query string false "Sort field"
 // @Param sort_order query string false "Sort order (ascend/descend)"
-// @Success 200 {object} response.Response{data=object{items=[]model.POC,total=int,page=int,page_size=int}} "Success"
+// @Success 200 {object} response.Response{data=object{items=[]handler.POCSummaryResponse,total=int,page=int,page_size=int}} "Success"
 // @Failure 400 {object} response.Response "Invalid Request"
 // @Failure 500 {object} response.Response "Internal Server Error"
 // @Router /pocs [get]
@@ -286,17 +309,32 @@ func (h *POCHandler) List(c *gin.Context) {
 		return
 	}
 
+	page, pageSize, err := normalizePagination(req.Page, req.PageSize)
+	if err != nil {
+		response.ErrorResponse(c, http.StatusBadRequest, "Invalid pagination parameters", err)
+		return
+	}
+	sortField, err := normalizeSortField(req.SortField, pocSortFieldAliases)
+	if err != nil {
+		response.ErrorResponse(c, http.StatusBadRequest, "Invalid sort field", err)
+		return
+	}
+	sortOrder, err := parseSortOrder(req.SortOrder)
+	if err != nil {
+		response.ErrorResponse(c, http.StatusBadRequest, "Invalid sort order", err)
+		return
+	}
+	startDate, endDate, err := normalizeDateRange(req.StartDate, req.EndDate)
+	if err != nil {
+		response.ErrorResponse(c, http.StatusBadRequest, "Invalid date range", err)
+		return
+	}
+
 	// Process tags (comma-separated)
 	tags := splitCommaList(req.Tags)
 	severities := splitCommaList(append(c.QueryArray("severity"), req.Severity)...)
 
-	// Process Sort
-	sortOrder := -1 // Default desc
-	if req.SortOrder == "ascend" {
-		sortOrder = 1
-	}
-
-	pocs, total, err := h.service.ListPOCs(c.Request.Context(), req.Page, req.PageSize, req.Keyword, req.Content, req.Category, severities, tags, req.Source, req.StartDate, req.EndDate, req.SortField, sortOrder)
+	pocs, total, err := h.service.ListPOCs(c.Request.Context(), page, pageSize, req.Keyword, req.Content, req.Category, severities, tags, req.Source, startDate, endDate, sortField, sortOrder)
 	if err != nil {
 		if errors.Is(err, service.ErrInvalidPOCCategory) {
 			response.ErrorResponse(c, http.StatusBadRequest, "Invalid category path", err)
@@ -305,16 +343,16 @@ func (h *POCHandler) List(c *gin.Context) {
 		response.ErrorResponse(c, http.StatusInternalServerError, "Failed to list POCs", err)
 		return
 	}
-	items := make([]*POCResponse, 0, len(pocs))
+	items := make([]*POCSummaryResponse, 0, len(pocs))
 	for _, poc := range pocs {
-		items = append(items, toPOCResponse(poc))
+		items = append(items, toPOCSummaryResponse(poc))
 	}
 
 	response.SuccessResponse(c, gin.H{
 		"items":     items,
 		"total":     total,
-		"page":      req.Page,
-		"page_size": req.PageSize,
+		"page":      page,
+		"page_size": pageSize,
 	})
 }
 
@@ -486,7 +524,7 @@ func (h *POCHandler) CreateShare(c *gin.Context) {
 		expireHours = *req.ExpireHours
 	}
 
-	shareURL := buildPOCShareURL(req.FrontendBaseURL, id, share.Token)
+	shareURL := buildPOCShareURL(c, req.FrontendBaseURL, id, share.Token)
 	shareAPIURL := buildPOCShareAPIURL(c, id, share.Token)
 	response.SuccessResponse(c, gin.H{
 		"poc_id":        id,
@@ -642,31 +680,71 @@ func toPOCResponse(poc *model.POC) *POCResponse {
 	}
 }
 
+func toPOCSummaryResponse(poc *model.POC) *POCSummaryResponse {
+	if poc == nil {
+		return nil
+	}
+
+	return &POCSummaryResponse{
+		ID:         poc.ID,
+		TemplateID: poc.TemplateID,
+		Info:       poc.Info,
+		Source:     poc.Source,
+		FilePath:   poc.FilePath,
+		CreatedAt:  formatPOCTime(poc.CreatedAt),
+		UpdatedAt:  formatPOCTime(poc.UpdatedAt),
+	}
+}
+
 func formatPOCTime(t time.Time) string {
 	if t.IsZero() {
 		return ""
 	}
-	return t.Format("2006-01-02 15:04:05")
+	return t.Format("2006-01-02 15:04")
 }
 
-func buildPOCShareURL(frontendBaseURL string, pocID string, token string) string {
+func buildPOCShareURL(c *gin.Context, frontendBaseURL string, pocID string, token string) string {
 	base := strings.TrimSpace(frontendBaseURL)
 	if base == "" {
-		base = defaultPOCShareFrontendBaseURL
+		base = buildRequestOrigin(c)
 	}
 	base = strings.TrimRight(base, "/")
 	return fmt.Sprintf("%s/poc/%s?share_token=%s", base, pocID, url.QueryEscape(token))
 }
 
 func buildPOCShareAPIURL(c *gin.Context, pocID string, token string) string {
+	base := strings.TrimRight(buildRequestOrigin(c), "/")
+	return fmt.Sprintf("%s/api/v1/pocs/%s/share?token=%s", base, pocID, url.QueryEscape(token))
+}
+
+func buildRequestOrigin(c *gin.Context) string {
 	scheme := "http"
-	if c.Request != nil {
-		if proto := strings.TrimSpace(c.GetHeader("X-Forwarded-Proto")); proto != "" {
+	host := ""
+	if c != nil && c.Request != nil {
+		if proto := firstForwardedValue(c.GetHeader("X-Forwarded-Proto")); proto != "" {
 			scheme = proto
 		} else if c.Request.TLS != nil {
 			scheme = "https"
 		}
+
+		host = firstForwardedValue(c.GetHeader("X-Forwarded-Host"))
+		if host == "" {
+			host = c.Request.Host
+		}
 	}
-	host := c.Request.Host
-	return fmt.Sprintf("%s://%s/api/v1/pocs/%s/share?token=%s", scheme, host, pocID, url.QueryEscape(token))
+	if host == "" {
+		host = "localhost:8081"
+	}
+	return fmt.Sprintf("%s://%s", scheme, host)
+}
+
+func firstForwardedValue(value string) string {
+	if value == "" {
+		return ""
+	}
+	parts := strings.Split(value, ",")
+	if len(parts) == 0 {
+		return ""
+	}
+	return strings.TrimSpace(parts[0])
 }

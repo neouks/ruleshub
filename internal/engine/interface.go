@@ -30,5 +30,5 @@ type POCScanner interface {
 }
 
 type FingerprintScanner interface {
-	Scan(target string, dsl []string) (bool, error)
+	Scan(target string, dsl []string, paths []string, condition string) (bool, error)
 }

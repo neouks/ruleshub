@@ -1257,7 +1257,7 @@
         },
         "frontend_base_url": {
           "type": "string",
-          "description": "Optional frontend base URL used to build share_url. Default http://localhost:5173"
+          "description": "Optional frontend base URL used to build share_url. Defaults to current request origin."
         }
       }
     },
@@ -1603,35 +1603,41 @@
     },
     "/api/v1/dictionaries/export": {
       "get": {
-        "description": "Export dictionaries as JSON array (no response wrapper).",
+        "description": "Export dictionary by exact name as plain text (.txt), one dictionary entry per line.",
+        "parameters": [
+          {
+            "description": "Dictionary name (exact match)",
+            "in": "query",
+            "name": "name",
+            "required": true,
+            "type": "string",
+            "x-example": "common-passwords"
+          }
+        ],
         "produces": [
-          "application/json"
+          "text/plain"
         ],
         "responses": {
           "200": {
             "description": "OK",
             "examples": {
-              "application/json": [
-                {
-                  "content": [
-                    "admin",
-                    "admin123"
-                  ],
-                  "count": 2,
-                  "created_at": "2025-01-01T00:00:00Z",
-                  "description": "Common passwords",
-                  "id": "64f1c2d3e4a5b6c7d8e9d222",
-                  "name": "common-passwords",
-                  "type": "password",
-                  "updated_at": "2025-01-02T00:00:00Z"
-                }
-              ]
+              "text/plain": "actuator\ngateway/actuator\n"
             },
             "schema": {
-              "items": {
-                "$ref": "#/definitions/Dictionary"
-              },
-              "type": "array"
+              "type": "string"
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "examples": {
+              "application/json": {
+                "code": 400,
+                "data": "empty dictionary name",
+                "msg": "Dictionary name is required"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
             }
           },
           "401": {
@@ -1647,13 +1653,26 @@
               "$ref": "#/definitions/ErrorResponse"
             }
           },
+          "404": {
+            "description": "Dictionary not found",
+            "examples": {
+              "application/json": {
+                "code": 404,
+                "data": "",
+                "msg": "Dictionary not found"
+              }
+            },
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
           "500": {
-            "description": "Failed to export Dictionaries",
+            "description": "Failed to export dictionary",
             "examples": {
               "application/json": {
                 "code": 500,
                 "data": "internal error",
-                "msg": "Failed to export Dictionaries"
+                "msg": "Failed to export dictionary"
               }
             },
             "schema": {
@@ -1666,27 +1685,9 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Export Dictionaries",
+        "summary": "Export Dictionary",
         "tags": [
           "Import/Export"
-        ],
-        "parameters": [
-          {
-            "name": "keyword",
-            "in": "query",
-            "type": "string",
-            "required": false,
-            "description": "Filter by keyword",
-            "x-example": "password"
-          },
-          {
-            "name": "category",
-            "in": "query",
-            "type": "string",
-            "required": false,
-            "description": "Filter by dictionary category",
-            "x-example": "password"
-          }
         ]
       }
     },
@@ -4543,7 +4544,7 @@
             },
             "x-example": {
               "expire_hours": 6,
-              "frontend_base_url": "http://localhost:5173"
+              "frontend_base_url": "https://rules.example"
             }
           }
         ],
@@ -4560,8 +4561,8 @@
                 "data": {
                   "poc_id": "64f1c2d3e4a5b6c7d8e9f012",
                   "share_token": "EhOttkJdubpUbb4XHXo1YYA7uzak2LJq",
-                  "share_url": "http://localhost:5173/poc/64f1c2d3e4a5b6c7d8e9f012?share_token=EhOttkJdubpUbb4XHXo1YYA7uzak2LJq",
-                  "share_api_url": "http://localhost:8081/api/v1/pocs/64f1c2d3e4a5b6c7d8e9f012/share?token=EhOttkJdubpUbb4XHXo1YYA7uzak2LJq",
+                  "share_url": "https://rules.example/poc/64f1c2d3e4a5b6c7d8e9f012?share_token=EhOttkJdubpUbb4XHXo1YYA7uzak2LJq",
+                  "share_api_url": "https://rules.example/api/v1/pocs/64f1c2d3e4a5b6c7d8e9f012/share?token=EhOttkJdubpUbb4XHXo1YYA7uzak2LJq",
                   "expires_at": "2026-02-12 14:00:00",
                   "expire_hours": 6
                 }

@@ -138,7 +138,13 @@ func (h *DictionaryHandler) List(c *gin.Context) {
 		return
 	}
 
-	dicts, err := h.service.ListDictionaries(c.Request.Context(), req.Page, req.PageSize, req.Keyword, req.Category)
+	page, pageSize, err := normalizePagination(req.Page, req.PageSize)
+	if err != nil {
+		response.ErrorResponse(c, http.StatusBadRequest, "Invalid pagination parameters", err)
+		return
+	}
+
+	dicts, total, err := h.service.ListDictionaries(c.Request.Context(), page, pageSize, req.Keyword, req.Category)
 	if err != nil {
 		if errors.Is(err, service.ErrInvalidDictionaryCategory) {
 			response.ErrorResponse(c, http.StatusBadRequest, "Invalid dictionary category", err)
@@ -147,7 +153,7 @@ func (h *DictionaryHandler) List(c *gin.Context) {
 		response.ErrorResponse(c, http.StatusInternalServerError, "Failed to list dictionaries", err)
 		return
 	}
-	response.SuccessResponse(c, gin.H{"data": dicts, "page": req.Page, "page_size": req.PageSize})
+	response.SuccessResponse(c, gin.H{"data": dicts, "items": dicts, "total": total, "page": page, "page_size": pageSize})
 }
 
 func (h *DictionaryHandler) Get(c *gin.Context) {

@@ -3,7 +3,6 @@ package handler
 import (
 	"archive/zip"
 	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -13,6 +12,7 @@ import (
 	"ruleshub/internal/model"
 	"ruleshub/internal/service"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -26,6 +26,15 @@ type ImportHandler struct {
 	fpService   *service.FingerprintService
 	dictService *service.DictionaryService
 }
+
+const (
+	maxFingerprintImportFileSize int64 = 8 << 20   // 8 MiB
+	maxDictionaryImportFileSize  int64 = 16 << 20  // 16 MiB
+	maxPOCZipUploadSize          int64 = 128 << 20 // 128 MiB
+	maxPOCZipEntrySize           int64 = 2 << 20   // 2 MiB
+	maxPOCZipTotalUncompressed   int64 = 256 << 20 // 256 MiB
+	maxPOCZipEntries                   = 20000
+)
 
 type ExportPOCsRequest struct {
 	IDs        []string `json:"ids"`
@@ -50,10 +59,13 @@ func NewImportHandler(pocService *service.POCService, fpService *service.Fingerp
 	}
 }
 
-func (h *ImportHandler) readFileContent(c *gin.Context) ([]byte, error) {
+func (h *ImportHandler) readFileContent(c *gin.Context, maxSize int64) ([]byte, error) {
 	file, err := c.FormFile("file")
 	if err != nil {
 		return nil, fmt.Errorf("file upload failed: %w", err)
+	}
+	if file.Size > 0 && file.Size > maxSize {
+		return nil, fmt.Errorf("file too large: %d bytes (limit %d bytes)", file.Size, maxSize)
 	}
 
 	src, err := file.Open()
@@ -62,19 +74,59 @@ func (h *ImportHandler) readFileContent(c *gin.Context) ([]byte, error) {
 	}
 	defer src.Close()
 
-	return io.ReadAll(src)
+	content, err := readAllWithLimit(src, maxSize)
+	if err != nil {
+		return nil, err
+	}
+	return content, nil
+}
+
+func readAllWithLimit(r io.Reader, limit int64) ([]byte, error) {
+	limited := &io.LimitedReader{R: r, N: limit + 1}
+	content, err := io.ReadAll(limited)
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(content)) > limit {
+		return nil, fmt.Errorf("file exceeds limit %d bytes", limit)
+	}
+	return content, nil
+}
+
+func openPOCZipReader(c *gin.Context) (*zip.Reader, io.Closer, error) {
+	file, err := c.FormFile("file")
+	if err != nil {
+		return nil, nil, fmt.Errorf("file upload failed: %w", err)
+	}
+	if file.Size <= 0 {
+		return nil, nil, errors.New("invalid file size")
+	}
+	if file.Size > maxPOCZipUploadSize {
+		return nil, nil, fmt.Errorf("ZIP file too large: %d bytes (limit %d bytes)", file.Size, maxPOCZipUploadSize)
+	}
+
+	src, err := file.Open()
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to open file: %w", err)
+	}
+
+	zipReader, err := zip.NewReader(src, file.Size)
+	if err != nil {
+		_ = src.Close()
+		return nil, nil, err
+	}
+	return zipReader, src, nil
 }
 
 func (h *ImportHandler) ImportPOCs(c *gin.Context) {
-	content, err := h.readFileContent(c)
-	if err != nil {
-		response.ErrorResponse(c, http.StatusBadRequest, err.Error(), err)
-		return
-	}
-
-	zipReader, err := zip.NewReader(bytes.NewReader(content), int64(len(content)))
+	zipReader, closer, err := openPOCZipReader(c)
 	if err != nil {
 		response.ErrorResponse(c, http.StatusBadRequest, "Invalid ZIP file", err)
+		return
+	}
+	defer closer.Close()
+	if len(zipReader.File) > maxPOCZipEntries {
+		response.ErrorResponse(c, http.StatusBadRequest, "ZIP contains too many entries", fmt.Errorf("entries=%d, limit=%d", len(zipReader.File), maxPOCZipEntries))
 		return
 	}
 
@@ -86,6 +138,7 @@ func (h *ImportHandler) ImportPOCs(c *gin.Context) {
 		Error string `json:"error"`
 	}
 	var failures []ImportError
+	var totalUncompressed int64
 
 	for _, file := range zipReader.File {
 		if file.FileInfo().IsDir() {
@@ -96,6 +149,20 @@ func (h *ImportHandler) ImportPOCs(c *gin.Context) {
 		if ext != ".yaml" && ext != ".yml" {
 			continue
 		}
+		if file.UncompressedSize64 > uint64(maxPOCZipEntrySize) {
+			failures = append(failures, ImportError{
+				File:  file.Name,
+				Error: "entry too large: " + strconv.FormatUint(file.UncompressedSize64, 10) + " bytes",
+			})
+			continue
+		}
+
+		totalUncompressed += int64(file.UncompressedSize64)
+		if totalUncompressed > maxPOCZipTotalUncompressed {
+			response.ErrorResponse(c, http.StatusBadRequest, "ZIP uncompressed data too large",
+				fmt.Errorf("uncompressed size exceeds %d bytes", maxPOCZipTotalUncompressed))
+			return
+		}
 
 		f, err := file.Open()
 		if err != nil {
@@ -103,7 +170,7 @@ func (h *ImportHandler) ImportPOCs(c *gin.Context) {
 			continue
 		}
 
-		fileContent, err := io.ReadAll(f)
+		fileContent, err := readAllWithLimit(f, maxPOCZipEntrySize)
 		f.Close()
 		if err != nil {
 			failures = append(failures, ImportError{File: file.Name, Error: "failed to read file"})
@@ -154,9 +221,20 @@ func (h *ImportHandler) ExportPOCs(c *gin.Context) {
 		return
 	}
 
-	sortOrder := -1
-	if req.SortOrder == "ascend" {
-		sortOrder = 1
+	sortField, err := normalizeSortField(req.SortField, pocSortFieldAliases)
+	if err != nil {
+		response.ErrorResponse(c, http.StatusBadRequest, "Invalid sort field", err)
+		return
+	}
+	sortOrder, err := parseSortOrder(req.SortOrder)
+	if err != nil {
+		response.ErrorResponse(c, http.StatusBadRequest, "Invalid sort order", err)
+		return
+	}
+	startDate, endDate, err := normalizeDateRange(req.StartDate, req.EndDate)
+	if err != nil {
+		response.ErrorResponse(c, http.StatusBadRequest, "Invalid date range", err)
+		return
 	}
 
 	var pocs []*model.POC
@@ -193,9 +271,9 @@ func (h *ImportHandler) ExportPOCs(c *gin.Context) {
 				req.Severities,
 				req.Tags,
 				req.Source,
-				req.StartDate,
-				req.EndDate,
-				req.SortField,
+				startDate,
+				endDate,
+				sortField,
 				sortOrder,
 			)
 			if err != nil {
@@ -343,7 +421,7 @@ func normalizeAndDeduplicateIDs(ids []string) []string {
 }
 
 func (h *ImportHandler) ImportFingerprints(c *gin.Context) {
-	content, err := h.readFileContent(c)
+	content, err := h.readFileContent(c, maxFingerprintImportFileSize)
 	if err != nil {
 		response.ErrorResponse(c, http.StatusBadRequest, err.Error(), err)
 		return
@@ -359,37 +437,41 @@ func (h *ImportHandler) ImportFingerprints(c *gin.Context) {
 	var failures []ImportError
 
 	type fpPayload struct {
-		Name string
-		DSL  []string
-		Tags []string
-		Path []string
+		Name      string
+		DSL       []string
+		Tags      []string
+		Path      []string
+		Condition string
 	}
 	var payloads []fpPayload
 
 	// 1. Try parsing as dictionary format (name: {dsl: [...]})
 	// This covers the format used in resources/fingerprint/
 	fpsDict := make(map[string]struct {
-		DSL  model.FlexibleStringSlice `yaml:"dsl"`
-		Tags model.FlexibleStringSlice `yaml:"tags"`
-		Path model.FlexibleStringSlice `yaml:"path"`
+		DSL       model.FlexibleStringSlice `yaml:"dsl"`
+		Tags      model.FlexibleStringSlice `yaml:"tags"`
+		Path      model.FlexibleStringSlice `yaml:"path"`
+		Condition string                    `yaml:"condition"`
 	})
 	// yaml.Unmarshal can handle JSON too
 	if err := yaml.Unmarshal(content, &fpsDict); err == nil && len(fpsDict) > 0 {
 		for name, fp := range fpsDict {
 			payloads = append(payloads, fpPayload{
-				Name: name,
-				DSL:  []string(fp.DSL),
-				Tags: []string(fp.Tags),
-				Path: []string(fp.Path),
+				Name:      name,
+				DSL:       []string(fp.DSL),
+				Tags:      []string(fp.Tags),
+				Path:      []string(fp.Path),
+				Condition: fp.Condition,
 			})
 		}
 	} else {
 		// 2. Fallback to array format ([{name:..., dsl:...}])
 		var fps []struct {
-			Name string                    `json:"name" yaml:"name"`
-			DSL  model.FlexibleStringSlice `json:"dsl" yaml:"dsl"`
-			Tags model.FlexibleStringSlice `json:"tags" yaml:"tags"`
-			Path model.FlexibleStringSlice `json:"path" yaml:"path"`
+			Name      string                    `json:"name" yaml:"name"`
+			DSL       model.FlexibleStringSlice `json:"dsl" yaml:"dsl"`
+			Tags      model.FlexibleStringSlice `json:"tags" yaml:"tags"`
+			Path      model.FlexibleStringSlice `json:"path" yaml:"path"`
+			Condition string                    `json:"condition" yaml:"condition"`
 		}
 
 		if err := yaml.Unmarshal(content, &fps); err != nil {
@@ -399,16 +481,17 @@ func (h *ImportHandler) ImportFingerprints(c *gin.Context) {
 
 		for _, fp := range fps {
 			payloads = append(payloads, fpPayload{
-				Name: fp.Name,
-				DSL:  []string(fp.DSL),
-				Tags: []string(fp.Tags),
-				Path: []string(fp.Path),
+				Name:      fp.Name,
+				DSL:       []string(fp.DSL),
+				Tags:      []string(fp.Tags),
+				Path:      []string(fp.Path),
+				Condition: fp.Condition,
 			})
 		}
 	}
 
 	for _, item := range payloads {
-		_, err := h.fpService.CreateFingerprint(c.Request.Context(), item.Name, item.DSL, item.Tags, item.Path)
+		_, err := h.fpService.CreateFingerprint(c.Request.Context(), item.Name, item.DSL, item.Tags, item.Path, item.Condition)
 		if err != nil {
 			if isDuplicateKeyError(err) {
 				duplicateCount++
@@ -444,7 +527,7 @@ func (h *ImportHandler) ExportFingerprints(c *gin.Context) {
 	)
 
 	for {
-		batch, total, err := h.fpService.ListFingerprints(c.Request.Context(), page, pageSize, keyword)
+		batch, total, err := h.fpService.ListFingerprints(c.Request.Context(), page, pageSize, keyword, "updated_at", -1)
 		if err != nil {
 			response.ErrorResponse(c, http.StatusInternalServerError, "Failed to export Fingerprints", err)
 			return
@@ -492,6 +575,9 @@ func buildFingerprintExportYAML(fps []*model.Fingerprint) ([]byte, error) {
 		if len(fp.Path) > 0 {
 			valueNode.Content = append(valueNode.Content, yamlStringNode("path"), yamlDoubleQuotedSeqNode(fp.Path))
 		}
+		if cond := strings.ToLower(strings.TrimSpace(fp.Condition)); cond == "and" {
+			valueNode.Content = append(valueNode.Content, yamlStringNode("condition"), yamlStringNode("and"))
+		}
 
 		valueNode.Content = append(valueNode.Content, yamlStringNode("dsl"), yamlDoubleQuotedSeqNode(fp.DSL))
 		root.Content = append(root.Content, yamlStringNode(fp.Name), valueNode)
@@ -526,7 +612,7 @@ func yamlDoubleQuotedSeqNode(values []string) *yaml.Node {
 }
 
 func (h *ImportHandler) ImportDictionaries(c *gin.Context) {
-	content, err := h.readFileContent(c)
+	content, err := h.readFileContent(c, maxDictionaryImportFileSize)
 	if err != nil {
 		response.ErrorResponse(c, http.StatusBadRequest, err.Error(), err)
 		return
@@ -557,6 +643,10 @@ func (h *ImportHandler) ImportDictionaries(c *gin.Context) {
 
 	dict, err := h.dictService.CreateDictionary(c.Request.Context(), name, category, desc, validLines, string(content))
 	if err != nil {
+		if errors.Is(err, service.ErrInvalidDictionaryCategory) || errors.Is(err, service.ErrInvalidDictionaryContent) {
+			response.ErrorResponse(c, http.StatusBadRequest, "Invalid dictionary import payload", err)
+			return
+		}
 		response.ErrorResponse(c, http.StatusInternalServerError, "Failed to import dictionary", err)
 		return
 	}
@@ -565,30 +655,72 @@ func (h *ImportHandler) ImportDictionaries(c *gin.Context) {
 }
 
 func (h *ImportHandler) ExportDictionaries(c *gin.Context) {
-	keyword := c.Query("keyword")
-	category := c.Query("category")
-
-	const pageSize int64 = 1000
-	var (
-		page  int64 = 1
-		dicts []*model.Dictionary
-	)
-
-	for {
-		batch, err := h.dictService.ListDictionaries(c.Request.Context(), page, pageSize, keyword, category)
-		if err != nil {
-			response.ErrorResponse(c, http.StatusInternalServerError, "Failed to export Dictionaries", err)
-			return
-		}
-
-		dicts = append(dicts, batch...)
-		if len(batch) < int(pageSize) {
-			break
-		}
-		page++
+	name := strings.TrimSpace(c.Query("name"))
+	if name == "" {
+		response.ErrorResponse(c, http.StatusBadRequest, "Dictionary name is required", errors.New("empty dictionary name"))
+		return
 	}
 
-	c.Header("Content-Disposition", "attachment; filename=dictionaries.json")
-	c.Header("Content-Type", "application/json")
-	json.NewEncoder(c.Writer).Encode(dicts)
+	dict, err := h.dictService.GetDictionaryByNameRaw(c.Request.Context(), name)
+	if err != nil {
+		if response.IsNotFound(err) {
+			response.ErrorResponse(c, http.StatusNotFound, "Dictionary not found", nil)
+			return
+		}
+		response.ErrorResponse(c, http.StatusInternalServerError, "Failed to export dictionary", err)
+		return
+	}
+
+	filename := buildDictionaryExportFilename(name)
+	contentType := "text/plain; charset=utf-8"
+	c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s\"; filename*=UTF-8''%s", filename, filename))
+	c.Header("Content-Type", contentType)
+	c.Data(http.StatusOK, contentType, []byte(buildDictionaryExportText(dict)))
+}
+
+func buildDictionaryExportFilename(name string) string {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return "dictionary.txt"
+	}
+
+	var b strings.Builder
+	b.Grow(len(name))
+	for _, r := range name {
+		switch {
+		case r >= 'a' && r <= 'z':
+			b.WriteRune(r)
+		case r >= 'A' && r <= 'Z':
+			b.WriteRune(r)
+		case r >= '0' && r <= '9':
+			b.WriteRune(r)
+		case r == '-', r == '_', r == '.':
+			b.WriteRune(r)
+		default:
+			b.WriteByte('_')
+		}
+	}
+
+	base := strings.Trim(strings.TrimSpace(b.String()), "_.")
+	if base == "" {
+		base = "dictionary"
+	}
+	if !strings.HasSuffix(strings.ToLower(base), ".txt") {
+		base += ".txt"
+	}
+	return base
+}
+
+func buildDictionaryExportText(dict *model.Dictionary) string {
+	if dict == nil {
+		return ""
+	}
+
+	if dict.ContentText != "" {
+		return dict.ContentText
+	}
+	if len(dict.Content) == 0 {
+		return ""
+	}
+	return strings.Join(dict.Content, "\n")
 }

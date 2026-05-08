@@ -43,7 +43,10 @@ func (r *POCRepository) Find(ctx context.Context, f model.POCFilter) ([]*model.P
 	}
 
 	skip := (f.Page - 1) * f.PageSize
-	opts := options.Find().SetLimit(f.PageSize).SetSkip(skip)
+	opts := options.Find().
+		SetLimit(f.PageSize).
+		SetSkip(skip).
+		SetProjection(bson.M{"raw_content": 0})
 
 	if f.SortField != "" {
 		opts.SetSort(bson.D{{Key: f.SortField, Value: f.SortOrder}})
@@ -58,15 +61,18 @@ func (r *POCRepository) Find(ctx context.Context, f model.POCFilter) ([]*model.P
 func buildPOCFindFilter(f model.POCFilter) bson.M {
 	filter := bson.M{}
 
-	if f.Keyword != "" {
+	keyword := strings.TrimSpace(f.Keyword)
+	if keyword != "" {
+		escapedKeyword := regexp.QuoteMeta(keyword)
 		filter["$or"] = []bson.M{
-			{"info.name": bson.M{"$regex": f.Keyword, "$options": "i"}},
-			{"template_id": bson.M{"$regex": f.Keyword, "$options": "i"}},
+			{"info.name": bson.M{"$regex": escapedKeyword, "$options": "i"}},
+			{"template_id": bson.M{"$regex": escapedKeyword, "$options": "i"}},
 		}
 	}
 
-	if f.Content != "" {
-		filter["raw_content"] = bson.M{"$regex": f.Content, "$options": "i"}
+	content := strings.TrimSpace(f.Content)
+	if content != "" {
+		filter["raw_content"] = bson.M{"$regex": regexp.QuoteMeta(content), "$options": "i"}
 	}
 
 	if f.Category != "" {

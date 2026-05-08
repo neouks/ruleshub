@@ -4,6 +4,8 @@ GO ?= go
 APP_NAME ?= ruleshub
 CMD_DIR ?= ./cmd/server
 DIST_DIR ?= dist
+FRONTEND_DIR ?= ruleshub-frontend
+EMBED_WEB_DIR ?= internal/web/dist
 
 # Supported OS/ARCH combinations for cross-compilation.
 PLATFORMS ?= \
@@ -17,27 +19,39 @@ PLATFORMS ?= \
 GO_BUILD_FLAGS ?= -trimpath
 MIN_LDFLAGS ?= -s -w -buildid=
 
-.PHONY: help build build-min build-all build-all-min clean
+.PHONY: help frontend-build build-backend build build-min build-all build-all-min clean
 
 help:
 	@echo "Available targets:"
-	@echo "  make build         - Build for current platform"
-	@echo "  make build-min     - Build for current platform with smaller binary flags"
-	@echo "  make build-all     - Cross-compile for macOS/Linux/Windows (amd64, arm64)"
-	@echo "  make build-all-min - Cross-compile all targets with smaller binary flags"
+	@echo "  make frontend-build - Build Vue frontend and prepare embedded assets"
+	@echo "  make build-backend  - Build only the Go backend with current embedded assets"
+	@echo "  make build          - Build frontend, then build one backend binary with embedded UI"
+	@echo "  make build-min      - Build frontend, then build minimized embedded binary"
+	@echo "  make build-all      - Build frontend, then cross-compile embedded binaries"
+	@echo "  make build-all-min  - Build frontend, then cross-compile minimized embedded binaries"
 	@echo "  make clean         - Remove dist artifacts"
 
-build:
+frontend-build:
+	@echo "==> building frontend"
+	@cd $(FRONTEND_DIR) && npm run build
+	@echo "==> preparing embedded frontend assets"
+	@mkdir -p $(EMBED_WEB_DIR)
+	@find $(EMBED_WEB_DIR) -mindepth 1 ! -name README.txt -exec rm -rf {} +
+	@cp -R $(FRONTEND_DIR)/dist/. $(EMBED_WEB_DIR)/
+
+build-backend:
 	@mkdir -p $(DIST_DIR)
 	@echo "==> building $(DIST_DIR)/$(APP_NAME)"
 	@$(GO) build $(GO_BUILD_FLAGS) -o $(DIST_DIR)/$(APP_NAME) $(CMD_DIR)
 
-build-min:
+build: frontend-build build-backend
+
+build-min: frontend-build
 	@mkdir -p $(DIST_DIR)
 	@echo "==> building minimized $(DIST_DIR)/$(APP_NAME)"
 	@CGO_ENABLED=0 $(GO) build $(GO_BUILD_FLAGS) -ldflags "$(MIN_LDFLAGS)" -o $(DIST_DIR)/$(APP_NAME) $(CMD_DIR)
 
-build-all:
+build-all: frontend-build
 	@mkdir -p $(DIST_DIR)
 	@set -e; \
 	for platform in $(PLATFORMS); do \
@@ -50,7 +64,7 @@ build-all:
 		CGO_ENABLED=0 GOOS=$$goos GOARCH=$$goarch $(GO) build $(GO_BUILD_FLAGS) -o "$$out" $(CMD_DIR); \
 	done
 
-build-all-min:
+build-all-min: frontend-build
 	@mkdir -p $(DIST_DIR)
 	@set -e; \
 	for platform in $(PLATFORMS); do \

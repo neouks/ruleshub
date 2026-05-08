@@ -1,0 +1,1856 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "RulesHub API",
+    "description": "RulesHub vulnerability management system API documentation",
+    "version": "1.0.0",
+    "contact": {
+      "name": "RulesHub Team"
+    }
+  },
+  "host": "localhost:8080",
+  "basePath": "/api/v1",
+  "schemes": [
+    "http",
+    "https"
+  ],
+  "securityDefinitions": {
+    "BearerAuth": {
+      "type": "apiKey",
+      "name": "Authorization",
+      "in": "header",
+      "description": "Bearer token authentication. Example: 'Bearer {token}'"
+    }
+  },
+  "tags": [
+    {
+      "name": "Auth",
+      "description": "Authentication operations"
+    },
+    {
+      "name": "POC",
+      "description": "POC (Proof of Concept) management"
+    },
+    {
+      "name": "Fingerprint",
+      "description": "Fingerprint rule management"
+    },
+    {
+      "name": "Dictionary",
+      "description": "Dictionary management"
+    },
+    {
+      "name": "Task",
+      "description": "Scan task management"
+    },
+    {
+      "name": "Import/Export",
+      "description": "Import and export operations"
+    },
+    {
+      "name": "Dashboard",
+      "description": "Dashboard statistics"
+    }
+  ],
+  "paths": {
+    "/login": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "User Login",
+        "description": "Login with username and password to get JWT token",
+        "consumes": ["application/json"],
+        "produces": ["application/json"],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "description": "Login credentials",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "required": ["username", "password"],
+              "properties": {
+                "username": {
+                  "type": "string",
+                  "example": "admin"
+                },
+                "password": {
+                  "type": "string",
+                  "example": "password123"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Login successful",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "example": 200
+                },
+                "msg": {
+                  "type": "string",
+                  "example": "success"
+                },
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "string",
+                      "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VybmFtZSI6ImFkbWluIiwiZXhwIjoxNjk5OTk5OTk5fQ.abc123xyz"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "401": {
+            "description": "Invalid credentials",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "example": 401
+                },
+                "msg": {
+                  "type": "string",
+                  "example": "Invalid credentials"
+                },
+                "data": {
+                  "type": "string",
+                  "example": "authentication failed"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pocs": {
+      "get": {
+        "tags": ["POC"],
+        "summary": "List POCs",
+        "description": "List POCs with pagination, filtering and sorting",
+        "security": [{"BearerAuth": []}],
+        "produces": ["application/json"],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "type": "integer",
+            "default": 1,
+            "description": "Page number"
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "type": "integer",
+            "default": 10,
+            "description": "Page size"
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "type": "string",
+            "description": "Search keyword for POC name"
+          },
+          {
+            "name": "severity",
+            "in": "query",
+            "type": "string",
+            "enum": ["critical", "high", "medium", "low", "info"],
+            "description": "Filter by severity"
+          },
+          {
+            "name": "tags",
+            "in": "query",
+            "type": "string",
+            "description": "Filter by tags"
+          },
+          {
+            "name": "sort_field",
+            "in": "query",
+            "type": "string",
+            "description": "Sort field (e.g., created_at, info.severity)"
+          },
+          {
+            "name": "sort_order",
+            "in": "query",
+            "type": "string",
+            "enum": ["ascend", "descend"],
+            "description": "Sort order"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "example": 200
+                },
+                "msg": {
+                  "type": "string",
+                  "example": "success"
+                },
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/definitions/POC"
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "example": 100
+                    },
+                    "page": {
+                      "type": "integer",
+                      "example": 1
+                    },
+                    "page_size": {
+                      "type": "integer",
+                      "example": 10
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["POC"],
+        "summary": "Create POC",
+        "description": "Create a new POC with YAML content",
+        "security": [{"BearerAuth": []}],
+        "consumes": ["application/json"],
+        "produces": ["application/json"],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "description": "POC YAML content",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "required": ["content"],
+              "properties": {
+                "content": {
+                  "type": "string",
+                  "example": "id: CVE-2023-1234\ninfo:\n  name: Example SQL Injection\n  author: security-team\n  severity: high\n  description: SQL injection vulnerability in login form\n  tags:\n    - sqli\n    - web\n  reference:\n    - https://example.com/advisory\nrequests:\n  - method: POST\n    path: /login\n    body: username=admin' OR '1'='1&password=test"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "example": 201
+                },
+                "msg": {
+                  "type": "string",
+                  "example": "created"
+                },
+                "data": {
+                  "$ref": "#/definitions/POC"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      }
+    },
+    "/pocs/{id}": {
+      "get": {
+        "tags": ["POC"],
+        "summary": "Get POC Detail",
+        "description": "Get POC details by ID",
+        "security": [{"BearerAuth": []}],
+        "produces": ["application/json"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "description": "POC ID",
+            "example": "507f1f77bcf86cd799439011"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "example": 200
+                },
+                "msg": {
+                  "type": "string",
+                  "example": "success"
+                },
+                "data": {
+                  "$ref": "#/definitions/POC"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "POC not found",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["POC"],
+        "summary": "Update POC",
+        "description": "Update an existing POC",
+        "security": [{"BearerAuth": []}],
+        "consumes": ["application/json"],
+        "produces": ["application/json"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "description": "POC ID"
+          },
+          {
+            "in": "body",
+            "name": "body",
+            "description": "POC YAML content",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "required": ["content"],
+              "properties": {
+                "content": {
+                  "type": "string",
+                  "example": "id: CVE-2023-1234\ninfo:\n  name: Updated SQL Injection\n  author: security-team\n  severity: critical\n  description: Updated SQL injection vulnerability\n  tags:\n    - sqli\n    - web\n    - critical"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "example": 200
+                },
+                "msg": {
+                  "type": "string",
+                  "example": "success"
+                },
+                "data": {
+                  "$ref": "#/definitions/POC"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["POC"],
+        "summary": "Delete POC",
+        "description": "Delete a POC by ID",
+        "security": [{"BearerAuth": []}],
+        "produces": ["application/json"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "description": "POC ID"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content - Successfully deleted"
+          },
+          "500": {
+            "description": "Internal server error",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      }
+    },
+    "/pocs/test": {
+      "post": {
+        "tags": ["POC"],
+        "summary": "Test POC",
+        "description": "Run a POC against a target",
+        "security": [{"BearerAuth": []}],
+        "consumes": ["application/json"],
+        "produces": ["application/json"],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "description": "Test parameters",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "required": ["poc_id", "target"],
+              "properties": {
+                "poc_id": {
+                  "type": "string",
+                  "example": "507f1f77bcf86cd799439011"
+                },
+                "target": {
+                  "type": "string",
+                  "example": "https://example.com"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "example": 200
+                },
+                "msg": {
+                  "type": "string",
+                  "example": "success"
+                },
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "result": {
+                      "type": "string",
+                      "example": "Vulnerability detected: SQL Injection at /login endpoint"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      }
+    },
+    "/fingerprints": {
+      "get": {
+        "tags": ["Fingerprint"],
+        "summary": "List Fingerprints",
+        "description": "List fingerprints with pagination",
+        "security": [{"BearerAuth": []}],
+        "produces": ["application/json"],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "type": "integer",
+            "default": 1,
+            "description": "Page number"
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "type": "integer",
+            "default": 10,
+            "description": "Page size"
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "type": "string",
+            "description": "Search keyword"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "example": 200
+                },
+                "msg": {
+                  "type": "string",
+                  "example": "success"
+                },
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/definitions/Fingerprint"
+                      }
+                    },
+                    "page": {
+                      "type": "integer",
+                      "example": 1
+                    },
+                    "page_size": {
+                      "type": "integer",
+                      "example": 10
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Fingerprint"],
+        "summary": "Create Fingerprint",
+        "description": "Create a new fingerprint rule",
+        "security": [{"BearerAuth": []}],
+        "consumes": ["application/json"],
+        "produces": ["application/json"],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "description": "Fingerprint data",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "required": ["name", "dsl"],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "example": "Apache Server"
+                },
+                "dsl": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "example": ["contains(body, 'Apache') && status_code == 200"]
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "example": 201
+                },
+                "msg": {
+                  "type": "string",
+                  "example": "created"
+                },
+                "data": {
+                  "$ref": "#/definitions/Fingerprint"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      }
+    },
+    "/fingerprints/{id}": {
+      "get": {
+        "tags": ["Fingerprint"],
+        "summary": "Get Fingerprint Detail",
+        "description": "Get fingerprint details by ID",
+        "security": [{"BearerAuth": []}],
+        "produces": ["application/json"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "description": "Fingerprint ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "example": 200
+                },
+                "msg": {
+                  "type": "string",
+                  "example": "success"
+                },
+                "data": {
+                  "$ref": "#/definitions/Fingerprint"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["Fingerprint"],
+        "summary": "Update Fingerprint",
+        "description": "Update an existing fingerprint",
+        "security": [{"BearerAuth": []}],
+        "consumes": ["application/json"],
+        "produces": ["application/json"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "description": "Fingerprint ID"
+          },
+          {
+            "in": "body",
+            "name": "body",
+            "description": "Fingerprint data",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "required": ["name", "dsl"],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "example": "Apache Server 2.4"
+                },
+                "dsl": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "example": ["contains(body, 'Apache/2.4') && status_code == 200"]
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "example": 200
+                },
+                "msg": {
+                  "type": "string",
+                  "example": "success"
+                },
+                "data": {
+                  "$ref": "#/definitions/Fingerprint"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Fingerprint"],
+        "summary": "Delete Fingerprint",
+        "description": "Delete a fingerprint by ID",
+        "security": [{"BearerAuth": []}],
+        "produces": ["application/json"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "description": "Fingerprint ID"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content - Successfully deleted"
+          },
+          "500": {
+            "description": "Internal server error",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      }
+    },
+    "/fingerprints/test": {
+      "post": {
+        "tags": ["Fingerprint"],
+        "summary": "Test Fingerprint",
+        "description": "Run a fingerprint against a target",
+        "security": [{"BearerAuth": []}],
+        "consumes": ["application/json"],
+        "produces": ["application/json"],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "description": "Test parameters",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "required": ["fingerprint_id", "target"],
+              "properties": {
+                "fingerprint_id": {
+                  "type": "string",
+                  "example": "507f1f77bcf86cd799439011"
+                },
+                "target": {
+                  "type": "string",
+                  "example": "https://example.com"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "example": 200
+                },
+                "msg": {
+                  "type": "string",
+                  "example": "success"
+                },
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "result": {
+                      "type": "string",
+                      "example": "Detected: Apache Server 2.4.41"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      }
+    },
+    "/dictionaries": {
+      "get": {
+        "tags": ["Dictionary"],
+        "summary": "List Dictionaries",
+        "description": "List dictionaries with pagination",
+        "security": [{"BearerAuth": []}],
+        "produces": ["application/json"],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "type": "integer",
+            "default": 1,
+            "description": "Page number"
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "type": "integer",
+            "default": 10,
+            "description": "Page size"
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "type": "string",
+            "description": "Search keyword"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "example": 200
+                },
+                "msg": {
+                  "type": "string",
+                  "example": "success"
+                },
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/definitions/Dictionary"
+                      }
+                    },
+                    "page": {
+                      "type": "integer",
+                      "example": 1
+                    },
+                    "page_size": {
+                      "type": "integer",
+                      "example": 10
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Dictionary"],
+        "summary": "Create Dictionary",
+        "description": "Create a new dictionary",
+        "security": [{"BearerAuth": []}],
+        "consumes": ["application/json"],
+        "produces": ["application/json"],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "description": "Dictionary data",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "required": ["name", "type", "content"],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "example": "Common Passwords"
+                },
+                "type": {
+                  "type": "string",
+                  "example": "password"
+                },
+                "description": {
+                  "type": "string",
+                  "example": "List of common passwords for brute force testing"
+                },
+                "content": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "example": ["admin", "password", "123456", "qwerty"]
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "example": 201
+                },
+                "msg": {
+                  "type": "string",
+                  "example": "created"
+                },
+                "data": {
+                  "$ref": "#/definitions/Dictionary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      }
+    },
+    "/dictionaries/{id}": {
+      "get": {
+        "tags": ["Dictionary"],
+        "summary": "Get Dictionary Detail",
+        "description": "Get dictionary details by ID",
+        "security": [{"BearerAuth": []}],
+        "produces": ["application/json"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "description": "Dictionary ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "example": 200
+                },
+                "msg": {
+                  "type": "string",
+                  "example": "success"
+                },
+                "data": {
+                  "$ref": "#/definitions/Dictionary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["Dictionary"],
+        "summary": "Update Dictionary",
+        "description": "Update an existing dictionary",
+        "security": [{"BearerAuth": []}],
+        "consumes": ["application/json"],
+        "produces": ["application/json"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "description": "Dictionary ID"
+          },
+          {
+            "in": "body",
+            "name": "body",
+            "description": "Dictionary data",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "required": ["name", "type", "content"],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "example": "Updated Password List"
+                },
+                "type": {
+                  "type": "string",
+                  "example": "password"
+                },
+                "description": {
+                  "type": "string",
+                  "example": "Updated common passwords list"
+                },
+                "content": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "example": ["admin", "password", "123456", "test123"]
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "example": 200
+                },
+                "msg": {
+                  "type": "string",
+                  "example": "success"
+                },
+                "data": {
+                  "$ref": "#/definitions/Dictionary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Dictionary"],
+        "summary": "Delete Dictionary",
+        "description": "Delete a dictionary by ID",
+        "security": [{"BearerAuth": []}],
+        "produces": ["application/json"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "description": "Dictionary ID"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content - Successfully deleted"
+          },
+          "500": {
+            "description": "Internal server error",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      }
+    },
+    "/tasks": {
+      "post": {
+        "tags": ["Task"],
+        "summary": "Create Task",
+        "description": "Create a new scan task",
+        "security": [{"BearerAuth": []}],
+        "consumes": ["application/json"],
+        "produces": ["application/json"],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "description": "Task data",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "required": ["type", "rule_id", "target"],
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": ["poc", "fingerprint"],
+                  "example": "poc"
+                },
+                "rule_id": {
+                  "type": "string",
+                  "example": "507f1f77bcf86cd799439011"
+                },
+                "target": {
+                  "type": "string",
+                  "example": "https://example.com"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "task_id": {
+                  "type": "string",
+                  "example": "507f1f77bcf86cd799439022"
+                },
+                "status": {
+                  "type": "string",
+                  "example": "pending"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "example": "Invalid task type"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "example": "Failed to create task"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tasks/{id}": {
+      "get": {
+        "tags": ["Task"],
+        "summary": "Get Task Detail",
+        "description": "Get task details and status by ID",
+        "security": [{"BearerAuth": []}],
+        "produces": ["application/json"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "description": "Task ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "$ref": "#/definitions/Task"
+            }
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "500": {
+            "description": "Internal server error",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "example": "Failed to get task"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/import/pocs": {
+      "post": {
+        "tags": ["Import/Export"],
+        "summary": "Import POCs",
+        "description": "Import POC from YAML file",
+        "security": [{"BearerAuth": []}],
+        "consumes": ["multipart/form-data"],
+        "produces": ["application/json"],
+        "parameters": [
+          {
+            "name": "file",
+            "in": "formData",
+            "type": "file",
+            "required": true,
+            "description": "YAML file containing POC"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "example": 200
+                },
+                "msg": {
+                  "type": "string",
+                  "example": "success"
+                },
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "type": "string",
+                      "example": "POC imported successfully"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      }
+    },
+    "/export/pocs": {
+      "get": {
+        "tags": ["Import/Export"],
+        "summary": "Export POCs",
+        "description": "Export all POCs as JSON file",
+        "security": [{"BearerAuth": []}],
+        "produces": ["application/json"],
+        "responses": {
+          "200": {
+            "description": "Success - Returns JSON file download",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/POC"
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      }
+    },
+    "/import/fingerprints": {
+      "post": {
+        "tags": ["Import/Export"],
+        "summary": "Import Fingerprints",
+        "description": "Import fingerprints from JSON or YAML file",
+        "security": [{"BearerAuth": []}],
+        "consumes": ["multipart/form-data"],
+        "produces": ["application/json"],
+        "parameters": [
+          {
+            "name": "file",
+            "in": "formData",
+            "type": "file",
+            "required": true,
+            "description": "JSON or YAML file containing fingerprints array"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "example": 200
+                },
+                "msg": {
+                  "type": "string",
+                  "example": "success"
+                },
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "imported_count": {
+                      "type": "integer",
+                      "example": 15
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      }
+    },
+    "/export/fingerprints": {
+      "get": {
+        "tags": ["Import/Export"],
+        "summary": "Export Fingerprints",
+        "description": "Export all fingerprints as JSON file",
+        "security": [{"BearerAuth": []}],
+        "produces": ["application/json"],
+        "responses": {
+          "200": {
+            "description": "Success - Returns JSON file download",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Fingerprint"
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      }
+    },
+    "/import/dictionaries": {
+      "post": {
+        "tags": ["Import/Export"],
+        "summary": "Import Dictionary",
+        "description": "Import dictionary from text file",
+        "security": [{"BearerAuth": []}],
+        "consumes": ["multipart/form-data"],
+        "produces": ["application/json"],
+        "parameters": [
+          {
+            "name": "file",
+            "in": "formData",
+            "type": "file",
+            "required": true,
+            "description": "Text file with one entry per line"
+          },
+          {
+            "name": "name",
+            "in": "formData",
+            "type": "string",
+            "required": false,
+            "description": "Dictionary name (default: 'Imported Dictionary')"
+          },
+          {
+            "name": "type",
+            "in": "formData",
+            "type": "string",
+            "required": false,
+            "description": "Dictionary type (default: 'general')"
+          },
+          {
+            "name": "description",
+            "in": "formData",
+            "type": "string",
+            "required": false,
+            "description": "Dictionary description"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "integer",
+                  "example": 201
+                },
+                "msg": {
+                  "type": "string",
+                  "example": "created"
+                },
+                "data": {
+                  "$ref": "#/definitions/Dictionary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      }
+    },
+    "/export/dictionaries": {
+      "get": {
+        "tags": ["Import/Export"],
+        "summary": "Export Dictionaries",
+        "description": "Export all dictionaries as JSON file",
+        "security": [{"BearerAuth": []}],
+        "produces": ["application/json"],
+        "responses": {
+          "200": {
+            "description": "Success - Returns JSON file download",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/Dictionary"
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "schema": {
+              "$ref": "#/definitions/ErrorResponse"
+            }
+          }
+        }
+      }
+    },
+    "/dashboard/stats": {
+      "get": {
+        "tags": ["Dashboard"],
+        "summary": "Dashboard Statistics",
+        "description": "Get total counts of POCs, Fingerprints, and Dictionaries",
+        "security": [{"BearerAuth": []}],
+        "produces": ["application/json"],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "poc_count": {
+                  "type": "integer",
+                  "example": 523
+                },
+                "fingerprint_count": {
+                  "type": "integer",
+                  "example": 187
+                },
+                "dictionary_count": {
+                  "type": "integer",
+                  "example": 42
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string",
+                  "example": "Failed to get statistics"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "ErrorResponse": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer",
+          "example": 400
+        },
+        "msg": {
+          "type": "string",
+          "example": "Invalid request"
+        },
+        "data": {
+          "type": "string",
+          "example": "field validation error"
+        }
+      }
+    },
+    "POC": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "example": "507f1f77bcf86cd799439011"
+        },
+        "template_id": {
+          "type": "string",
+          "example": "CVE-2023-1234"
+        },
+        "info": {
+          "$ref": "#/definitions/POCInfo"
+        },
+        "raw_content": {
+          "type": "string",
+          "example": "id: CVE-2023-1234\ninfo:\n  name: Example SQL Injection\n  ..."
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "example": "2024-01-15T10:30:00Z"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time",
+          "example": "2024-01-15T10:30:00Z"
+        }
+      }
+    },
+    "POCInfo": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "example": "Example SQL Injection"
+        },
+        "author": {
+          "type": "string",
+          "example": "security-team"
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["critical", "high", "medium", "low", "info"],
+          "example": "high"
+        },
+        "description": {
+          "type": "string",
+          "example": "SQL injection vulnerability in login form"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "example": ["sqli", "web"]
+        },
+        "reference": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "example": ["https://example.com/advisory"]
+        }
+      }
+    },
+    "Fingerprint": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "example": "507f1f77bcf86cd799439011"
+        },
+        "name": {
+          "type": "string",
+          "example": "Apache Server"
+        },
+        "dsl": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "example": ["contains(body, 'Apache') && status_code == 200"]
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "example": ["web", "server"]
+        },
+        "path": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "example": ["/", "/index.html"]
+        },
+        "condition": {
+          "type": "string",
+          "example": "and"
+        },
+        "raw_yaml": {
+          "type": "string",
+          "example": "name: Apache Server\ndsl:\n  - contains(body, 'Apache')"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "example": "2024-01-15T10:30:00Z"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time",
+          "example": "2024-01-15T10:30:00Z"
+        }
+      }
+    },
+    "Dictionary": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "example": "507f1f77bcf86cd799439011"
+        },
+        "name": {
+          "type": "string",
+          "example": "Common Passwords"
+        },
+        "type": {
+          "type": "string",
+          "example": "password"
+        },
+        "content": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "example": ["admin", "password", "123456"]
+        },
+        "count": {
+          "type": "integer",
+          "example": 3
+        },
+        "description": {
+          "type": "string",
+          "example": "List of common passwords for brute force testing"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time",
+          "example": "2024-01-15T10:30:00Z"
+        }
+      }
+    },
+    "Task": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "example": "507f1f77bcf86cd799439022"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["poc", "fingerprint"],
+          "example": "poc"
+        },
+        "target": {
+          "type": "string",
+          "example": "https://example.com"
+        },
+        "rule_id": {
+          "type": "string",
+          "example": "507f1f77bcf86cd799439011"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "running", "completed", "failed"],
+          "example": "completed"
+        },
+        "result": {
+          "type": "string",
+          "example": "Vulnerability detected"
+        },
+        "error": {
+          "type": "string",
+          "example": ""
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "example": "2024-01-15T10:30:00Z"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time",
+          "example": "2024-01-15T10:35:00Z"
+        }
+      }
+    }
+  }
+}

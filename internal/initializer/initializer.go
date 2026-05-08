@@ -129,9 +129,10 @@ func (i *Initializer) ImportFingerprints(ctx context.Context, dir string) error 
 
 		// Try to parse as dict format first (name: {dsl: [...]})
 		fpsDict := make(map[string]struct {
-			DSL  model.FlexibleStringSlice `yaml:"dsl"`
-			Tags model.FlexibleStringSlice `yaml:"tags"`
-			Path model.FlexibleStringSlice `yaml:"path"`
+			DSL       model.FlexibleStringSlice `yaml:"dsl"`
+			Tags      model.FlexibleStringSlice `yaml:"tags"`
+			Path      model.FlexibleStringSlice `yaml:"path"`
+			Condition string                    `yaml:"condition"`
 		})
 		if err := yaml.Unmarshal(content, &fpsDict); err == nil && len(fpsDict) > 0 {
 			// Successfully parsed as dict format
@@ -141,7 +142,7 @@ func (i *Initializer) ImportFingerprints(ctx context.Context, dir string) error 
 					continue
 				}
 
-				if _, err := i.fpService.CreateFingerprint(ctx, name, []string(fp.DSL), []string(fp.Tags), []string(fp.Path)); err != nil && !strings.Contains(err.Error(), "duplicate") {
+				if _, err := i.fpService.CreateFingerprint(ctx, name, []string(fp.DSL), []string(fp.Tags), []string(fp.Path), fp.Condition); err != nil && !strings.Contains(err.Error(), "duplicate") {
 					slog.Warn("Failed to create fingerprint",
 						slog.String("name", name),
 						slog.String("error", err.Error()))
@@ -155,10 +156,11 @@ func (i *Initializer) ImportFingerprints(ctx context.Context, dir string) error 
 
 		// Fallback to array format []
 		var fps []struct {
-			Name string                    `json:"name" yaml:"name"`
-			DSL  model.FlexibleStringSlice `json:"dsl" yaml:"dsl"`
-			Tags model.FlexibleStringSlice `json:"tags" yaml:"tags"`
-			Path model.FlexibleStringSlice `json:"path" yaml:"path"`
+			Name      string                    `json:"name" yaml:"name"`
+			DSL       model.FlexibleStringSlice `json:"dsl" yaml:"dsl"`
+			Tags      model.FlexibleStringSlice `json:"tags" yaml:"tags"`
+			Path      model.FlexibleStringSlice `json:"path" yaml:"path"`
+			Condition string                    `json:"condition" yaml:"condition"`
 		}
 
 		if err := yaml.Unmarshal(content, &fps); err != nil {
@@ -173,7 +175,7 @@ func (i *Initializer) ImportFingerprints(ctx context.Context, dir string) error 
 				continue
 			}
 
-			if _, err := i.fpService.CreateFingerprint(ctx, fp.Name, []string(fp.DSL), []string(fp.Tags), []string(fp.Path)); err == nil {
+			if _, err := i.fpService.CreateFingerprint(ctx, fp.Name, []string(fp.DSL), []string(fp.Tags), []string(fp.Path), fp.Condition); err == nil {
 				count++
 			} else if !strings.Contains(err.Error(), "duplicate") {
 				slog.Warn("Failed to create fingerprint",
