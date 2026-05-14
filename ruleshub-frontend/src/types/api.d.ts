@@ -19,6 +19,8 @@ export interface DashboardStats {
     dictionary_count: number;
     poc_tag_stats?: PocTagStat[];
     poc_severity_stats?: PocSeverityStat[];
+    poc_source_stats?: PocSourceStat[];
+    sources?: string[];
     new_pocs_last_7_days?: number;
     new_fingerprints_last_7_days?: number;
 }
@@ -33,12 +35,9 @@ export interface PocSeverityStat {
     count: number;
 }
 
-export interface TaskRequest {
-    type: 'poc' | 'fingerprint';
-    rule_id: string;
-    target: string;
-    scan_module?: ScanModuleType;
-    options?: TaskScanOptions;
+export interface PocSourceStat {
+    source: string;
+    count: number;
 }
 
 export interface FingerprintScanOptions {
@@ -70,25 +69,116 @@ export interface TaskScanOptions {
 
 export type ScanModuleType = 'fingerprint' | 'directory' | 'poc';
 
-export type TaskCreateRequest = TaskRequest;
+export type ScanToolType = 'fingerprint' | 'directory' | 'poc' | 'command';
+export type ScanToolStatus = 'enabled' | 'disabled' | 'unloaded';
+export type ScanTaskStatus = 'pending' | 'running' | 'completed' | 'failed' | 'stopped';
+export type ScanStepStatus = 'pending' | 'running' | 'completed' | 'failed' | 'skipped';
+export type ScanResultKind = 'asset' | 'fingerprint' | 'poc' | 'directory' | 'raw';
 
-export interface TaskResponse {
-    task_id: string;
-    status: string;
+export interface ScanToolOptionDefinition {
+    key: string;
+    label: string;
+    type: string;
+    default?: unknown;
+    required?: boolean;
+    dictionary?: boolean;
+    description?: string;
 }
 
-export interface TaskDetail {
+export interface ScanTool {
     id: string;
-    type: string;
+    name: string;
+    display_name: string;
+    type: ScanToolType;
+    status: ScanToolStatus;
+    command?: string;
+    args?: string[];
+    version?: string;
+    description?: string;
+    options?: ScanToolOptionDefinition[];
+    created_at?: string;
+    updated_at?: string;
+}
+
+export interface ScanFinding {
+    kind: ScanResultKind;
     target: string;
-    rule_id: string;
-    status: string;
-    result: string;
-    error: string;
-    scan_module?: ScanModuleType | string;
-    options?: TaskScanOptions | Record<string, unknown>;
+    title: string;
+    severity?: string;
+    source?: string;
+    evidence?: string;
+    metadata?: Record<string, unknown>;
+    created_at: string;
+}
+
+export interface ScanWorkflowStep {
+    id: string;
+    name: string;
+    tool_name: string;
+    tool_type: ScanToolType;
+    enabled: boolean;
+    input_from?: string[];
+    options?: Record<string, unknown>;
+    status: ScanStepStatus;
+    input?: string[];
+    output?: ScanFinding[];
+    error?: string;
+    started_at?: string;
+    ended_at?: string;
+}
+
+export interface ScanWorkflow {
+    mode: string;
+    steps: ScanWorkflowStep[];
+}
+
+export interface ScanResultSummary {
+    targets: number;
+    assets: number;
+    fingerprints: number;
+    directories: number;
+    poc_matches: number;
+    raw_findings: number;
+    failed_steps: number;
+    finished_steps: number;
+    total_steps: number;
+}
+
+export interface ScanTask {
+    id: string;
+    name: string;
+    targets: string[];
+    status: ScanTaskStatus;
+    workflow: ScanWorkflow;
+    summary: ScanResultSummary;
+    error?: string;
+    started_at?: string;
+    ended_at?: string;
     created_at: string;
     updated_at: string;
+}
+
+export interface ScanWorkflowStepRequest {
+    id?: string;
+    tool_name: string;
+    enabled?: boolean;
+    input_from?: string[];
+    options?: Record<string, unknown>;
+}
+
+export interface ScanTaskCreateRequest {
+    name: string;
+    targets: string[];
+    workflow: {
+        mode: string;
+        steps: ScanWorkflowStepRequest[];
+    };
+}
+
+export interface ScanTaskCreateResponse {
+    task_id: string;
+    status: ScanTaskStatus;
+    task: ScanTask;
 }
 
 export interface POCInfo {
@@ -109,6 +199,24 @@ export interface POC {
     file_path?: string;
     created_at: string;
     updated_at: string;
+}
+
+export interface PocScanResult {
+    http_request?: string;
+    http_response?: string;
+    matchers?: string[];
+    matched: boolean;
+    matched_at?: string;
+    matcher_status?: boolean;
+    timestamp?: string;
+    duration?: string;
+    console_output?: string;
+    raw_json?: Record<string, unknown>[];
+}
+
+export interface PocTestResponse {
+    results?: Record<string, Record<string, PocScanResult>>;
+    summary?: Record<string, number>;
 }
 
 export interface PocShareCreateRequest {

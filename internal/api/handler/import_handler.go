@@ -3,6 +3,7 @@ package handler
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -12,8 +13,9 @@ import (
 	"ruleshub/internal/model"
 	"ruleshub/internal/service"
 	"sort"
-	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"go.mongodb.org/mongo-driver/bson/primitive"
@@ -25,6 +27,9 @@ type ImportHandler struct {
 	pocService  *service.POCService
 	fpService   *service.FingerprintService
 	dictService *service.DictionaryService
+	pocImportMu sync.RWMutex
+	pocImport   *POCImportJob
+	pocCancel   context.CancelFunc
 }
 
 const (
@@ -35,6 +40,56 @@ const (
 	maxPOCZipTotalUncompressed   int64 = 256 << 20 // 256 MiB
 	maxPOCZipEntries                   = 20000
 )
+
+const (
+	pocImportJobIdle                = "idle"
+	pocImportJobRunning             = "running"
+	pocImportJobCompleted           = "completed"
+	pocImportJobCompletedWithErrors = "completed_with_errors"
+	pocImportJobCancelled           = "cancelled"
+)
+
+type POCImportMode string
+
+const (
+	pocImportModeAuto   POCImportMode = "auto"
+	pocImportModeSingle POCImportMode = "single"
+	pocImportModeMulti  POCImportMode = "multi"
+	pocImportModeZip    POCImportMode = "zip"
+)
+
+type POCImportItem struct {
+	Name   string `json:"name"`
+	Status string `json:"status"`
+	Error  string `json:"error,omitempty"`
+}
+
+type POCImportJob struct {
+	ID          string          `json:"id"`
+	Status      string          `json:"status"`
+	Source      string          `json:"source"`
+	Mode        string          `json:"mode"`
+	Total       int             `json:"total"`
+	Processed   int             `json:"processed"`
+	Imported    int             `json:"imported"`
+	Failed      int             `json:"failed"`
+	Duplicates  int             `json:"duplicates"`
+	Items       []POCImportItem `json:"items,omitempty"`
+	StartedAt   time.Time       `json:"started_at"`
+	FinishedAt  time.Time       `json:"finished_at,omitempty"`
+	Error       string          `json:"error,omitempty"`
+}
+
+type pocImportCandidate struct {
+	Name     string
+	FilePath string
+	Content  string
+}
+
+type pocImportParseResult struct {
+	Mode  POCImportMode
+	Items []pocImportCandidate
+}
 
 type ExportPOCsRequest struct {
 	IDs        []string `json:"ids"`
@@ -118,89 +173,304 @@ func openPOCZipReader(c *gin.Context) (*zip.Reader, io.Closer, error) {
 	return zipReader, src, nil
 }
 
-func (h *ImportHandler) ImportPOCs(c *gin.Context) {
+func clonePOCImportJob(job *POCImportJob) *POCImportJob {
+	if job == nil {
+		return nil
+	}
+	cloned := *job
+	if len(job.Items) > 0 {
+		cloned.Items = append([]POCImportItem(nil), job.Items...)
+	}
+	return &cloned
+}
+
+func (h *ImportHandler) getPOCImportStatus() *POCImportJob {
+	h.pocImportMu.RLock()
+	defer h.pocImportMu.RUnlock()
+	if h.pocImport == nil {
+		return &POCImportJob{Status: pocImportJobIdle}
+	}
+	return clonePOCImportJob(h.pocImport)
+}
+
+func (h *ImportHandler) setPOCImportJob(job *POCImportJob, cancel context.CancelFunc) {
+	h.pocImportMu.Lock()
+	defer h.pocImportMu.Unlock()
+	h.pocImport = clonePOCImportJob(job)
+	h.pocCancel = cancel
+}
+
+func (h *ImportHandler) updatePOCImportJob(update func(job *POCImportJob)) {
+	h.pocImportMu.Lock()
+	defer h.pocImportMu.Unlock()
+	if h.pocImport == nil {
+		return
+	}
+	update(h.pocImport)
+}
+
+func (h *ImportHandler) parsePOCImportRequest(c *gin.Context) (*pocImportParseResult, string, error) {
+	file, err := c.FormFile("file")
+	if err != nil {
+		return nil, "", fmt.Errorf("file upload failed: %w", err)
+	}
+	source := strings.TrimSpace(c.PostForm("source"))
+	if source == "" {
+		source = "import_upload"
+	}
+
+	mode := POCImportMode(strings.ToLower(strings.TrimSpace(c.PostForm("mode"))))
+	if mode == "" {
+		mode = pocImportModeAuto
+	}
+
+	filename := strings.ToLower(file.Filename)
+	switch mode {
+	case pocImportModeZip:
+		return h.parsePOCZipImport(c, source)
+	case pocImportModeSingle, pocImportModeMulti:
+		return h.parsePOCTextImport(c, source, mode)
+	case pocImportModeAuto:
+		if strings.HasSuffix(filename, ".zip") {
+			return h.parsePOCZipImport(c, source)
+		}
+		return h.parsePOCTextImport(c, source, mode)
+	default:
+		return nil, source, fmt.Errorf("unsupported import mode: %s", mode)
+	}
+}
+
+func (h *ImportHandler) parsePOCZipImport(c *gin.Context, source string) (*pocImportParseResult, string, error) {
 	zipReader, closer, err := openPOCZipReader(c)
 	if err != nil {
-		response.ErrorResponse(c, http.StatusBadRequest, "Invalid ZIP file", err)
-		return
+		return nil, source, err
 	}
 	defer closer.Close()
 	if len(zipReader.File) > maxPOCZipEntries {
-		response.ErrorResponse(c, http.StatusBadRequest, "ZIP contains too many entries", fmt.Errorf("entries=%d, limit=%d", len(zipReader.File), maxPOCZipEntries))
-		return
+		return nil, source, fmt.Errorf("entries=%d, limit=%d", len(zipReader.File), maxPOCZipEntries)
 	}
 
-	importedCount := 0
-	duplicateCount := 0
-
-	type ImportError struct {
-		File  string `json:"file"`
-		Error string `json:"error"`
-	}
-	var failures []ImportError
+	items := make([]pocImportCandidate, 0)
 	var totalUncompressed int64
-
 	for _, file := range zipReader.File {
 		if file.FileInfo().IsDir() {
 			continue
 		}
-
 		ext := strings.ToLower(filepath.Ext(file.Name))
 		if ext != ".yaml" && ext != ".yml" {
 			continue
 		}
 		if file.UncompressedSize64 > uint64(maxPOCZipEntrySize) {
-			failures = append(failures, ImportError{
-				File:  file.Name,
-				Error: "entry too large: " + strconv.FormatUint(file.UncompressedSize64, 10) + " bytes",
-			})
 			continue
 		}
-
 		totalUncompressed += int64(file.UncompressedSize64)
 		if totalUncompressed > maxPOCZipTotalUncompressed {
-			response.ErrorResponse(c, http.StatusBadRequest, "ZIP uncompressed data too large",
-				fmt.Errorf("uncompressed size exceeds %d bytes", maxPOCZipTotalUncompressed))
-			return
+			return nil, source, fmt.Errorf("uncompressed size exceeds %d bytes", maxPOCZipTotalUncompressed)
 		}
 
 		f, err := file.Open()
 		if err != nil {
-			failures = append(failures, ImportError{File: file.Name, Error: "failed to open file"})
 			continue
 		}
-
 		fileContent, err := readAllWithLimit(f, maxPOCZipEntrySize)
-		f.Close()
+		_ = f.Close()
 		if err != nil {
-			failures = append(failures, ImportError{File: file.Name, Error: "failed to read file"})
 			continue
 		}
 
-		_, err = h.pocService.CreatePOC(c.Request.Context(), string(fileContent), "import_upload", file.Name)
-		if err != nil {
-			if isDuplicateKeyError(err) {
-				duplicateCount++
-				continue
-			}
-			failures = append(failures, ImportError{File: file.Name, Error: err.Error()})
-			continue
-		}
-		importedCount++
+		items = append(items, pocImportCandidate{
+			Name:     filepath.Base(file.Name),
+			FilePath: filepath.ToSlash(strings.TrimSpace(file.Name)),
+			Content:  string(fileContent),
+		})
+	}
+	if len(items) == 0 {
+		return nil, source, errors.New("未识别到可导入的 ZIP POC 文件")
+	}
+	return &pocImportParseResult{Mode: pocImportModeZip, Items: items}, source, nil
+}
+
+func (h *ImportHandler) parsePOCTextImport(c *gin.Context, source string, requestedMode POCImportMode) (*pocImportParseResult, string, error) {
+	file, err := c.FormFile("file")
+	if err != nil {
+		return nil, source, fmt.Errorf("file upload failed: %w", err)
+	}
+	content, err := h.readFileContent(c, maxDictionaryImportFileSize)
+	if err != nil {
+		return nil, source, err
 	}
 
-	msg := buildImportSummaryMsg(importedCount, len(failures), duplicateCount)
-	c.JSON(http.StatusOK, response.Response{
-		Code: 200,
-		Msg:  msg,
-		Data: gin.H{
-			"message":    msg,
-			"imported":   importedCount,
-			"failed":     len(failures),
-			"duplicates": duplicateCount,
-			"errors":     failures,
-		},
+	filename := strings.TrimSpace(file.Filename)
+	parts := splitPOCImportDocuments(string(content))
+	if len(parts) == 0 {
+		return nil, source, errors.New("未识别到可导入的 POC 内容")
+	}
+
+	mode := requestedMode
+	if mode == pocImportModeAuto {
+		if len(parts) > 1 {
+			mode = pocImportModeMulti
+		} else {
+			mode = pocImportModeSingle
+		}
+	}
+
+	items := make([]pocImportCandidate, 0, len(parts))
+	for index, part := range parts {
+		name := filename
+		if len(parts) > 1 {
+			ext := filepath.Ext(filename)
+			base := strings.TrimSuffix(filename, ext)
+			if ext == "" {
+				ext = ".yaml"
+			}
+			name = fmt.Sprintf("%s-%02d%s", base, index+1, ext)
+		}
+		items = append(items, pocImportCandidate{
+			Name:     name,
+			FilePath: name,
+			Content:  part,
+		})
+	}
+	return &pocImportParseResult{Mode: mode, Items: items}, source, nil
+}
+
+func splitPOCImportDocuments(content string) []string {
+	normalized := strings.ReplaceAll(content, "\r\n", "\n")
+	normalized = strings.ReplaceAll(normalized, "\r", "\n")
+	trimmed := strings.TrimSpace(normalized)
+	if trimmed == "" {
+		return nil
+	}
+
+	blocks := strings.Split(trimmed, "\n---")
+	items := make([]string, 0, len(blocks))
+	for _, block := range blocks {
+		doc := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(block), "---"))
+		if doc == "" {
+			continue
+		}
+		items = append(items, doc)
+	}
+	return items
+}
+
+func (h *ImportHandler) runPOCImportJob(ctx context.Context, jobID string, source string, mode POCImportMode, items []pocImportCandidate) {
+	for index, item := range items {
+		select {
+		case <-ctx.Done():
+			h.pocImportMu.Lock()
+			if h.pocImport != nil {
+				h.pocImport.Status = pocImportJobCancelled
+				h.pocImport.FinishedAt = time.Now().UTC()
+			}
+			h.pocCancel = nil
+			h.pocImportMu.Unlock()
+			return
+		default:
+		}
+
+		h.updatePOCImportJob(func(current *POCImportJob) {
+			if index < len(current.Items) {
+				current.Items[index].Status = "running"
+			}
+		})
+
+		_, err := h.pocService.CreatePOC(ctx, item.Content, source, item.FilePath)
+		h.updatePOCImportJob(func(current *POCImportJob) {
+			current.Processed++
+			if index < len(current.Items) {
+				current.Items[index].Error = ""
+			}
+			switch {
+			case err == nil:
+				current.Imported++
+				if index < len(current.Items) {
+					current.Items[index].Status = "success"
+				}
+			case isDuplicateKeyError(err):
+				current.Duplicates++
+				if index < len(current.Items) {
+					current.Items[index].Status = "duplicate"
+				}
+			default:
+				current.Failed++
+				if index < len(current.Items) {
+					current.Items[index].Status = "failed"
+					current.Items[index].Error = err.Error()
+				}
+			}
+		})
+	}
+
+	h.updatePOCImportJob(func(current *POCImportJob) {
+		current.FinishedAt = time.Now().UTC()
+		if current.Failed > 0 {
+			current.Status = pocImportJobCompletedWithErrors
+			return
+		}
+		current.Status = pocImportJobCompleted
 	})
+	h.pocImportMu.Lock()
+	h.pocCancel = nil
+	h.pocImportMu.Unlock()
+}
+
+func buildPOCImportJob(jobID string, source string, mode POCImportMode, items []pocImportCandidate) *POCImportJob {
+	job := &POCImportJob{
+		ID:        jobID,
+		Status:    pocImportJobRunning,
+		Source:    source,
+		Mode:      string(mode),
+		Total:     len(items),
+		Items:     make([]POCImportItem, 0, len(items)),
+		StartedAt: time.Now().UTC(),
+	}
+	for _, item := range items {
+		job.Items = append(job.Items, POCImportItem{Name: item.Name, Status: "pending"})
+	}
+	return job
+}
+
+func (h *ImportHandler) ImportPOCs(c *gin.Context) {
+	h.pocImportMu.Lock()
+	if h.pocImport != nil && h.pocImport.Status == pocImportJobRunning {
+		h.pocImportMu.Unlock()
+		response.ErrorResponse(c, http.StatusConflict, "POC import task is already running", errors.New("poc import task is already running"))
+		return
+	}
+	h.pocImportMu.Unlock()
+
+	parsed, source, err := h.parsePOCImportRequest(c)
+	if err != nil {
+		response.ErrorResponse(c, http.StatusBadRequest, "Invalid POC import request", err)
+		return
+	}
+
+	jobID := fmt.Sprintf("poc-import-%d", time.Now().UnixNano())
+	jobCtx, cancel := context.WithCancel(context.Background())
+	job := buildPOCImportJob(jobID, source, parsed.Mode, parsed.Items)
+	h.setPOCImportJob(job, cancel)
+	go h.runPOCImportJob(jobCtx, jobID, source, parsed.Mode, parsed.Items)
+	response.SuccessResponse(c, job)
+}
+
+func (h *ImportHandler) GetPOCImportStatus(c *gin.Context) {
+	response.SuccessResponse(c, h.getPOCImportStatus())
+}
+
+func (h *ImportHandler) CancelPOCImport(c *gin.Context) {
+	h.pocImportMu.Lock()
+	defer h.pocImportMu.Unlock()
+	if h.pocCancel != nil {
+		h.pocCancel()
+		h.pocCancel = nil
+	}
+	if h.pocImport == nil {
+		response.SuccessResponse(c, &POCImportJob{Status: pocImportJobIdle})
+		return
+	}
+	response.SuccessResponse(c, clonePOCImportJob(h.pocImport))
 }
 
 func buildImportSummaryMsg(imported, failed, duplicates int) string {

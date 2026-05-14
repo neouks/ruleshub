@@ -1,10 +1,14 @@
 package engine
 
 import (
+	"bufio"
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -18,7 +22,7 @@ type POCRunner struct {
 
 func NewPOCRunner() *POCRunner {
 	return &POCRunner{
-		BinaryPath: "ruleshub-poc", // Default binary name, should be configurable
+		BinaryPath: "./config/nuclei_darwin_arm64",
 	}
 }
 
@@ -66,32 +70,144 @@ func (r *POCRunner) Validate(templateContent string) error {
 
 // Scan executes the POC against the target using a forked process
 func (r *POCRunner) Scan(target string, templateContent string) (*POCScanResult, error) {
-	// 1. Prepare context with timeout
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 
-	// 2. Here we would typically write the templateContent to a temporary file
-	// or pass it via stdin to the binary.
-	// For this architecture implementation, we define the command structure.
-
-	// Example command construction (commented out until binary integration is finalized)
-	// cmd := exec.CommandContext(ctx, r.BinaryPath, "-u", target, "-t", tempFilePath)
-
-	// Mocking execution for now to demonstrate architecture
-	// In reality, we would capture stdout/stderr and parse the result
-
-	// Simulated check for "echo" just to show exec usage
-	cmd := exec.CommandContext(ctx, "echo", "Scanning "+target)
-	output, err := cmd.CombinedOutput()
+	templatePath, cleanup, err := writeTempPOCTemplate(templateContent)
 	if err != nil {
-		return &POCScanResult{
-			Matched:       false,
-			ConsoleOutput: fmt.Sprintf("Execution failed: %v", err),
-		}, nil
+		return nil, err
+	}
+	defer cleanup()
+
+	binaryPath := strings.TrimSpace(r.BinaryPath)
+	if binaryPath == "" {
+		binaryPath = "./config/nuclei_darwin_arm64"
+	}
+	cmd := exec.CommandContext(ctx, binaryPath, "-j", "--stats", "-duc", "-u", target, "-t", templatePath)
+	output, err := cmd.CombinedOutput()
+	result := parseNucleiJSONOutput(output)
+	if err != nil {
+		result.ConsoleOutput = strings.TrimSpace(string(output))
+		if result.ConsoleOutput == "" {
+			result.ConsoleOutput = fmt.Sprintf("Execution failed: %v", err)
+		}
+		return result, nil
+	}
+	result.ConsoleOutput = strings.TrimSpace(string(output))
+	return result, nil
+}
+
+func writeTempPOCTemplate(templateContent string) (string, func(), error) {
+	dir, err := os.MkdirTemp("", "ruleshub-poc-*")
+	if err != nil {
+		return "", func() {}, err
+	}
+	cleanup := func() {
+		_ = os.RemoveAll(dir)
 	}
 
-	return &POCScanResult{
+	path := filepath.Join(dir, "template.yaml")
+	if err := os.WriteFile(path, []byte(templateContent), 0600); err != nil {
+		cleanup()
+		return "", func() {}, err
+	}
+	return path, cleanup, nil
+}
+
+func parseNucleiJSONOutput(output []byte) *POCScanResult {
+	result := &POCScanResult{
 		Matched:       false,
-		ConsoleOutput: string(output),
-	}, nil
+		ConsoleOutput: strings.TrimSpace(string(output)),
+	}
+
+	scanner := bufio.NewScanner(strings.NewReader(string(output)))
+	// Nuclei request/response fields can be large.
+	scanner.Buffer(make([]byte, 0, 64*1024), 20*1024*1024)
+
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" || !strings.HasPrefix(line, "{") {
+			continue
+		}
+
+		var item map[string]interface{}
+		if err := json.Unmarshal([]byte(line), &item); err != nil {
+			continue
+		}
+		result.RawJSON = append(result.RawJSON, item)
+
+		matcherStatus, ok := readBool(item, "matcher-status")
+		if !ok {
+			continue
+		}
+		result.MatcherStatus = &matcherStatus
+		result.Matched = matcherStatus
+		result.MatchedAt = readString(item, "matched-at")
+		result.HTTPRequest = readString(item, "request")
+		result.HTTPResponse = readString(item, "response")
+		result.Timestamp = readString(item, "timestamp")
+		result.Duration = readString(item, "duration")
+		result.Matchers = readStringSlice(item, "matcher-name", "matcher_name", "matchers")
+		break
+	}
+	return result
+}
+
+func readBool(item map[string]interface{}, key string) (bool, bool) {
+	value, ok := item[key]
+	if !ok {
+		return false, false
+	}
+	switch typed := value.(type) {
+	case bool:
+		return typed, true
+	case string:
+		switch strings.ToLower(strings.TrimSpace(typed)) {
+		case "true":
+			return true, true
+		case "false":
+			return false, true
+		}
+	}
+	return false, false
+}
+
+func readString(item map[string]interface{}, key string) string {
+	value, ok := item[key]
+	if !ok || value == nil {
+		return ""
+	}
+	switch typed := value.(type) {
+	case string:
+		return typed
+	default:
+		return fmt.Sprint(typed)
+	}
+}
+
+func readStringSlice(item map[string]interface{}, keys ...string) []string {
+	for _, key := range keys {
+		value, ok := item[key]
+		if !ok || value == nil {
+			continue
+		}
+		switch typed := value.(type) {
+		case []string:
+			return typed
+		case []interface{}:
+			out := make([]string, 0, len(typed))
+			for _, one := range typed {
+				out = append(out, fmt.Sprint(one))
+			}
+			return out
+		case string:
+			if typed == "" {
+				return nil
+			}
+			return []string{typed}
+		default:
+			return []string{fmt.Sprint(typed)}
+		}
+	}
+	return nil
 }

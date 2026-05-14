@@ -8,7 +8,7 @@ import (
 	"ruleshub/internal/web"
 )
 
-func SetupRouter(cfg config.AuthConfig, pocHandler *handler.POCHandler, fingerprintHandler *handler.FingerprintHandler, dictHandler *handler.DictionaryHandler, dashboardHandler *handler.DashboardHandler, taskHandler *handler.TaskHandler, authHandler *handler.AuthHandler, importHandler *handler.ImportHandler) *gin.Engine {
+func SetupRouter(cfg config.AuthConfig, pocHandler *handler.POCHandler, fingerprintHandler *handler.FingerprintHandler, dictHandler *handler.DictionaryHandler, dashboardHandler *handler.DashboardHandler, taskHandler *handler.TaskHandler, scanHandler *handler.ScanHandler, authHandler *handler.AuthHandler, importHandler *handler.ImportHandler) *gin.Engine {
 	r := gin.New() // Use New instead of Default to customize logger
 
 	// Apply Middleware
@@ -43,12 +43,19 @@ func SetupRouter(cfg config.AuthConfig, pocHandler *handler.POCHandler, fingerpr
 		protected.PUT("/pocs/categories", pocHandler.UpdateCategory)
 		protected.DELETE("/pocs/categories", pocHandler.DeleteCategory)
 		protected.GET("/pocs/categories", pocHandler.ListCategories)
+		protected.GET("/pocs/nuclei-templates/check", pocHandler.CheckNucleiTemplatesUpdate)
+		protected.POST("/pocs/nuclei-templates/start", pocHandler.StartNucleiTemplatesUpdate)
+		protected.GET("/pocs/nuclei-templates/status", pocHandler.GetNucleiTemplatesUpdateStatus)
+		protected.POST("/pocs/nuclei-templates/cancel", pocHandler.CancelNucleiTemplatesUpdate)
+		protected.POST("/pocs/nuclei-templates/update", pocHandler.UpdateNucleiTemplates)
 		protected.GET("/pocs/:id", pocHandler.Get)
 		protected.POST("/pocs/:id/share", pocHandler.CreateShare)
 		protected.PUT("/pocs/:id", pocHandler.Update)
 		protected.DELETE("/pocs/:id", pocHandler.Delete)
 		protected.POST("/pocs/test", pocHandler.Test)
 		protected.POST("/pocs/import", importHandler.ImportPOCs)
+		protected.GET("/pocs/import/status", importHandler.GetPOCImportStatus)
+		protected.POST("/pocs/import/cancel", importHandler.CancelPOCImport)
 		protected.GET("/pocs/export", importHandler.ExportPOCsLegacyGet)
 		protected.POST("/pocs/export", importHandler.ExportPOCs)
 
@@ -75,10 +82,19 @@ func SetupRouter(cfg config.AuthConfig, pocHandler *handler.POCHandler, fingerpr
 		protected.POST("/dictionaries/import", importHandler.ImportDictionaries)
 		protected.GET("/dictionaries/export", importHandler.ExportDictionaries)
 
-		// Task routes
-		protected.GET("/scans", taskHandler.List)
-		protected.POST("/scans", taskHandler.Create)
-		protected.GET("/scans/:id", taskHandler.Get)
+		// Scan routes
+		if scanHandler != nil {
+			protected.GET("/scan-tools", scanHandler.ListTools)
+			protected.POST("/scan-tools", scanHandler.CreateTool)
+			protected.PUT("/scan-tools/:name/status", scanHandler.UpdateToolStatus)
+			protected.GET("/scans", scanHandler.ListTasks)
+			protected.POST("/scans", scanHandler.CreateTask)
+			protected.GET("/scans/:id", scanHandler.GetTask)
+		} else {
+			protected.GET("/scans", taskHandler.List)
+			protected.POST("/scans", taskHandler.Create)
+			protected.GET("/scans/:id", taskHandler.Get)
+		}
 	}
 
 	registerFrontendRoutes(r, web.Dist())

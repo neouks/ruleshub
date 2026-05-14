@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -61,5 +62,21 @@ func TestBuildPOCShareURLUsesForwardedHeaders(t *testing.T) {
 	want := "https://app.example.com/poc/abc?share_token=token"
 	if got != want {
 		t.Fatalf("buildPOCShareURL() = %q, want %q", got, want)
+	}
+}
+
+func TestCollectSeverityQueryValuesSupportsLegacyAndPluralKeys(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(
+		http.MethodGet,
+		"/api/v1/pocs/nuclei-templates/check?severity=high,medium&severity[]=low&severities=critical&severities[]=info&severities[]=unknown",
+		nil,
+	)
+
+	got := splitCommaList(collectSeverityQueryValues(c)...)
+	want := []string{"high", "medium", "low", "critical", "info", "unknown"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("collectSeverityQueryValues() = %v, want %v", got, want)
 	}
 }

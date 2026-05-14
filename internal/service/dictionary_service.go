@@ -35,7 +35,7 @@ func NewDictionaryService(repo *repository.DictionaryRepository, categoryRepo *r
 func (s *DictionaryService) CreateDictionary(ctx context.Context, name, rawCategory, desc string, content []string, contentText string) (*model.Dictionary, error) {
 	category := normalizeDictionaryCategory(rawCategory)
 	if category == "" {
-		return nil, ErrInvalidDictionaryCategory
+		category = "general"
 	}
 	lines, text := normalizeDictionaryContent(content, contentText)
 	if len(lines) == 0 {
@@ -87,7 +87,7 @@ func (s *DictionaryService) ListDictionaries(ctx context.Context, page, pageSize
 func (s *DictionaryService) UpdateDictionary(ctx context.Context, id, name, rawCategory, desc string, content []string, contentText string) (*model.Dictionary, error) {
 	category := normalizeDictionaryCategory(rawCategory)
 	if category == "" {
-		return nil, ErrInvalidDictionaryCategory
+		category = "general"
 	}
 	lines, text := normalizeDictionaryContent(content, contentText)
 	if len(lines) == 0 {
@@ -167,6 +167,26 @@ func (s *DictionaryService) ListDictionaryCategories(ctx context.Context, keywor
 	}
 
 	return filterDictionaryCategoriesByKeyword(categories, keyword), nil
+}
+
+func (s *DictionaryService) ListDictionaryCategoryStats(ctx context.Context, keyword string) ([]repository.DictionaryCategoryCount, error) {
+	stats, err := s.repo.CountByCategories(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	keyword = strings.ToLower(strings.TrimSpace(keyword))
+	filtered := make([]repository.DictionaryCategoryCount, 0, len(stats))
+	for _, item := range stats {
+		item.Name = normalizeDictionaryCategory(item.Name)
+		if item.Name == "" {
+			continue
+		}
+		if keyword == "" || strings.Contains(strings.ToLower(item.Name), keyword) {
+			filtered = append(filtered, item)
+		}
+	}
+	return filtered, nil
 }
 
 func (s *DictionaryService) CreateDictionaryCategory(ctx context.Context, rawName string) (*model.DictionaryCategory, bool, error) {
@@ -393,7 +413,7 @@ func mergeDictionaryCategories(groups ...[]string) []string {
 
 	for _, group := range groups {
 		for _, item := range group {
-			item = strings.TrimSpace(item)
+			item = normalizeDictionaryCategory(item)
 			if item == "" {
 				continue
 			}

@@ -1,5 +1,5 @@
 import request from './request';
-import type { POC, PageResult, PocShareCreateRequest, PocShareCreateResponse, PocShareGetResponse } from '@/types/api';
+import type { POC, PageResult, PocShareCreateRequest, PocShareCreateResponse, PocShareGetResponse, PocTestResponse } from '@/types/api';
 
 export interface PocListQuery {
     page?: number;
@@ -26,6 +26,106 @@ export const listPocCategories = (keyword?: string) => {
             keyword: keyword?.trim() || undefined,
         },
     });
+};
+
+export interface NucleiTemplateUpdateResult {
+    remote_count: number;
+    local_count: number;
+    new_count: number;
+    pulled: number;
+    created: number;
+    updated: number;
+    deleted: number;
+    skipped: number;
+    failed: number;
+    unchanged: boolean;
+    severities?: string[];
+}
+
+export interface NucleiTemplateUpdateCheckResult {
+    remote_count: number;
+    local_count: number;
+    new_count: number;
+    unchanged: boolean;
+    items?: NucleiTemplateUpdateItem[];
+    severities?: string[];
+}
+
+export interface NucleiTemplateUpdateItem {
+    file_path: string;
+    name: string;
+    status: 'pending' | 'running' | 'success' | 'skipped' | 'failed' | 'cancelled' | string;
+    error?: string;
+}
+
+export interface NucleiTemplateUpdateJob {
+    id: string;
+    status: 'idle' | 'running' | 'canceling' | 'cancelled' | 'completed' | 'completed_with_errors' | string;
+    remote_count: number;
+    local_count: number;
+    new_count: number;
+    pulled: number;
+    created: number;
+    updated: number;
+    skipped: number;
+    failed: number;
+    items?: NucleiTemplateUpdateItem[];
+    severities?: string[];
+    error?: string;
+    started_at?: string;
+    finished_at?: string;
+}
+
+export interface NucleiTemplateUpdatePayload {
+    severities?: string[];
+}
+
+export const checkNucleiTemplatesUpdate = (params?: NucleiTemplateUpdatePayload) => {
+    const normalized = Array.isArray(params?.severities)
+        ? params!.severities
+            .map((item) => String(item || '').trim().toLowerCase())
+            .filter((item, index, list) => item && list.indexOf(item) === index)
+        : [];
+    return request.get<unknown, NucleiTemplateUpdateCheckResult>(
+        '/pocs/nuclei-templates/check',
+        {
+            params: normalized.length
+                ? { severity: normalized.join(',') }
+                : undefined,
+            timeout: 60000,
+        },
+    );
+};
+
+export const startNucleiTemplatesUpdate = (payload?: NucleiTemplateUpdatePayload) => {
+    return request.post<unknown, NucleiTemplateUpdateJob>(
+        '/pocs/nuclei-templates/start',
+        payload,
+        { timeout: 60000 },
+    );
+};
+
+export const getNucleiTemplatesUpdateStatus = () => {
+    return request.get<unknown, NucleiTemplateUpdateJob>(
+        '/pocs/nuclei-templates/status',
+        { timeout: 30000 },
+    );
+};
+
+export const cancelNucleiTemplatesUpdate = () => {
+    return request.post<unknown, NucleiTemplateUpdateJob>(
+        '/pocs/nuclei-templates/cancel',
+        undefined,
+        { timeout: 30000 },
+    );
+};
+
+export const updateNucleiTemplates = (payload?: NucleiTemplateUpdatePayload) => {
+    return request.post<unknown, NucleiTemplateUpdateResult>(
+        '/pocs/nuclei-templates/update',
+        payload,
+        { timeout: 300000 },
+    );
 };
 
 export const createPocCategory = (path: string) => {
@@ -79,5 +179,5 @@ export const deletePoc = (id: string) => {
 };
 
 export const testPoc = (poc_id: string, target: string) => {
-    return request.post<unknown, { result: string }>('/pocs/test', { poc_id, target });
+    return request.post<unknown, PocTestResponse>('/pocs/test', { poc_id, target }, { timeout: 70000 });
 };

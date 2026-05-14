@@ -2,55 +2,14 @@
   <PageContainer>
     <div class="dictionary-layout">
       <aside class="filter-sidebar">
-        <CyberCard title="字典分类" class="sidebar-card">
-          <div class="sidebar-section">
-            <div class="section-subtitle">分类</div>
-            <div class="category-tree-panel">
-              <div class="category-tree-toolbar">
-                <a-space class="section-actions" size="small">
-                  <a-button type="link" size="small" @click="openCreateCategoryModal">
-                    新增
-                  </a-button>
-                  <a-popconfirm
-                    v-if="selectedCategory"
-                    title="确认删除当前分类？"
-                    ok-text="确认"
-                    cancel-text="取消"
-                    @confirm="handleDeleteCategory(selectedCategory)"
-                  >
-                    <a-button type="link" size="small" danger :loading="categoryActionLoading">
-                      删除
-                    </a-button>
-                  </a-popconfirm>
-                  <a-tooltip title="收起全部">
-                    <a-button type="text" size="small" class="category-tree-icon-btn" @click="collapseAllCategoryTree">
-                      <template #icon><shrink-outlined /></template>
-                    </a-button>
-                  </a-tooltip>
-                </a-space>
-              </div>
-
-              <div
-                class="category-tree-all"
-                :class="{ 'category-tree-all--active': !selectedCategory }"
-                @click="handleSelectAllCategory"
-              >
-                全部字典
-              </div>
-
-              <a-tree
-                class="dictionary-category-tree"
-                block-node
-                :switcher-icon="renderCategoryTreeSwitcherIcon"
-                :tree-data="categoryTreeData"
-                :selected-keys="categoryTreeSelectedKeys"
-                :expanded-keys="categoryTreeExpandedKeys"
-                :auto-expand-parent="categoryTreeAutoExpandParent"
-                @select="handleCategoryTreeSelect"
-                @expand="handleCategoryTreeExpand"
-              />
-            </div>
-          </div>
+        <CyberCard class="sidebar-card dictionary-category-card" :body-style="{ padding: 0 }">
+          <DictionaryCategoryList
+            :categories="dictionaryCategoryItems"
+            :selected-key="selectedCategory"
+            :total-count="dictionaryTotalCount"
+            :loading="categoryLoading"
+            @select="handleCategorySelect"
+          />
         </CyberCard>
 
         <CyberCard title="更新时间轴" class="timeline-card">
@@ -88,7 +47,7 @@
             <div class="toolbar-top">
               <div class="toolbar-title">
                 <div class="title-main">字典管理</div>
-                <div class="title-sub">与后端实时对接，支持增删改查、分类管理、导入导出</div>
+                <div class="title-sub">与后端实时对接，支持增删改查、分类筛选、导入导出</div>
               </div>
               <div class="toolbar-right">
                 <a-input
@@ -284,75 +243,37 @@
       </a-spin>
     </a-modal>
 
-    <a-modal
-      v-model:open="categoryModalVisible"
-      title="新增分类"
-      :confirm-loading="categorySubmitting"
-      ok-text="保存"
-      cancel-text="取消"
-      @ok="handleSubmitCategoryModal"
-      @cancel="handleCloseCategoryModal"
-      centered
-    >
-      <a-form layout="vertical">
-        <a-form-item
-          label="分类名称"
-          required
-          extra="支持层级写法，例如 web/password/common"
-        >
-          <a-input
-            v-model:value="categoryFormName"
-            allow-clear
-            placeholder="请输入分类名称"
-            @pressEnter="handleSubmitCategoryModal"
-          />
-        </a-form-item>
-      </a-form>
-    </a-modal>
   </PageContainer>
 </template>
 
 <script setup lang="ts">
-import { computed, h, nextTick, onMounted, reactive, ref, watch } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { message } from 'ant-design-vue';
 import {
   DeleteOutlined,
   DownloadOutlined,
   EditOutlined,
-  FolderOpenOutlined,
-  FolderOutlined,
   PlusOutlined,
-  ShrinkOutlined,
   UploadOutlined,
 } from '@ant-design/icons-vue';
 import { useTableSelection } from '@/composables/useTableSelection';
 import PageContainer from '@/components/PageContainer.vue';
 import CyberCard from '@/components/CyberCard.vue';
+import DictionaryCategoryList from './components/DictionaryCategoryList.vue';
 import {
   createDictionary,
-  createDictionaryCategory,
   deleteDictionary,
-  deleteDictionaryCategory,
   exportDictionaries,
   getDictionaryDetail,
   importDictionary,
   listDictionaries,
   listDictionaryCategories,
   updateDictionary,
-  updateDictionaryCategory,
   type DictionarySavePayload,
 } from '@/api/dictionary';
 import { formatDateTime } from '@/utils/date';
 import { downloadBlob, resolveDownloadFilename } from '@/utils/download';
 import { getErrorMessage } from '@/utils/error';
-import {
-  buildCategoryValuePath,
-  getCategoryLeafName,
-  getCategoryParentPath,
-  normalizeCategoryPath,
-  pathHasPrefix,
-  replacePathPrefix,
-} from '@/utils/categoryPath';
 import { isRecord, toRecord } from '@/utils/object';
 import { getStableTagColor } from '@/utils/tagColor';
 import { useResizableTableColumns } from '@/utils/tableResizable';
@@ -378,25 +299,6 @@ interface TablePaginationChange {
   pageSize: number;
 }
 
-interface CategoryTreeData {
-  title: unknown;
-  key: string;
-  children?: CategoryTreeData[];
-  sortLabel?: string;
-}
-
-interface CategoryTreeSelectInfo {
-  node?: {
-    key?: string | number;
-    children?: unknown[];
-  };
-}
-
-interface CategoryTreeSwitcherIconProps {
-  expanded?: boolean;
-  isLeaf?: boolean;
-}
-
 interface DictionaryTimelineItem {
   id: string;
   name: string;
@@ -406,8 +308,21 @@ interface DictionaryTimelineItem {
   timestamp: number;
 }
 
+interface DictionaryCategoryItem {
+  key: string;
+  label: string;
+  count: number;
+  title?: string;
+}
+
+interface DictionaryCategoryStat {
+  name: string;
+  count: number;
+}
+
 const loading = ref(false);
 const timelineLoading = ref(false);
+const categoryLoading = ref(false);
 const importLoading = ref(false);
 const exportLoading = ref(false);
 const batchDeleting = ref(false);
@@ -417,9 +332,8 @@ const selectedCategory = ref('');
 const data = ref<DictionaryRow[]>([]);
 const latestDictionaries = ref<DictionaryRow[]>([]);
 const categoryOptions = ref<string[]>([]);
-const categoryActionLoading = ref(false);
-const categoryTreeExpandedKeys = ref<string[]>([]);
-const categoryTreeAutoExpandParent = ref(false);
+const categoryStats = ref<DictionaryCategoryStat[]>([]);
+const allDictionaryTotal = ref(0);
 
 const dictionaryModalVisible = ref(false);
 const dictionaryModalLoading = ref(false);
@@ -432,12 +346,6 @@ const dictionaryForm = reactive({
   description: '',
   contentText: '',
 });
-
-const categoryModalVisible = ref(false);
-const categorySubmitting = ref(false);
-const categoryFormName = ref('');
-const categoryRenameEditingValue = ref('');
-const categoryRenameDraft = ref('');
 
 const columns = [
   { title: '字典名称', dataIndex: 'name', key: 'name', width: 170 },
@@ -459,13 +367,42 @@ const dictionaryPreviewCount = computed(() =>
   splitNonEmptyLines(dictionaryForm.contentText).length
 );
 
+const dictionaryTotalCount = computed(() => {
+  const statTotal = categoryStats.value.reduce((sum, item) => sum + Number(item.count || 0), 0);
+  if (statTotal > 0) return statTotal;
+  return allDictionaryTotal.value;
+});
+
+const dictionaryCategoryItems = computed<DictionaryCategoryItem[]>(() => {
+  const statMap = new Map(
+    categoryStats.value.map((item) => [normalizeDictionaryCategoryName(item.name), Number(item.count || 0)]),
+  );
+
+  return categoryOptions.value
+    .map((item) => normalizeDictionaryCategoryName(item))
+    .filter((item) => item.length > 0)
+    .map((item) => ({
+      key: item,
+      label: item,
+      title: item,
+      count: statMap.get(item) ?? 0,
+    }))
+    .sort((left, right) => {
+      const countDiff = right.count - left.count;
+      if (countDiff !== 0) return countDiff;
+      return left.label.localeCompare(right.label, 'zh-Hans-CN');
+    });
+});
+
 const tableTransitionKey = computed(() =>
   `${selectedCategory.value || 'all'}-${pagination.value.current}-${pagination.value.pageSize}`
 );
 
 const getRowKey = (record: DictionaryRow) => record.id;
 
-const normalizeCategory = normalizeCategoryPath;
+const normalizeDictionaryCategoryName = (value: unknown) => {
+  return String(value ?? '').trim();
+};
 
 const timelineDisplayLimit = 8;
 
@@ -500,170 +437,6 @@ const dictionaryTimelineItems = computed<DictionaryTimelineItem[]>(() => {
     .slice(0, timelineDisplayLimit);
 });
 
-const stopCategoryActionEvent = (event: MouseEvent | KeyboardEvent) => {
-  event.preventDefault();
-  event.stopPropagation();
-};
-
-const focusRenameCategoryInlineEditor = () => {
-  nextTick(() => {
-    const editor = document.querySelector<HTMLElement>('.dictionary-category-rename-editor');
-    if (!editor) return;
-    editor.focus();
-    const selection = window.getSelection();
-    if (!selection) return;
-    const range = document.createRange();
-    range.selectNodeContents(editor);
-    range.collapse(false);
-    selection.removeAllRanges();
-    selection.addRange(range);
-  });
-};
-
-const syncRenameCategoryEditorText = (value: string) => {
-  nextTick(() => {
-    const editor = document.querySelector<HTMLElement>('.dictionary-category-rename-editor');
-    if (editor && editor.textContent !== value) {
-      editor.textContent = value;
-    }
-  });
-};
-
-const renderCategoryTreeNodeTitle = (path: string, label: string) => {
-  const normalizedPath = normalizeCategory(path);
-  if (categoryRenameEditingValue.value === normalizedPath) {
-    return h('span', {
-      class: 'dictionary-category-rename-editor',
-      contenteditable: String(!categoryActionLoading.value),
-      spellcheck: 'false',
-      tabindex: 0,
-      onVnodeMounted: () => {
-        syncRenameCategoryEditorText(categoryRenameDraft.value);
-      },
-      onInput: (event: Event) => {
-        categoryRenameDraft.value = (event.target as HTMLElement).textContent || '';
-      },
-      onMousedown: (event: MouseEvent) => {
-        stopCategoryActionEvent(event);
-      },
-      onClick: (event: MouseEvent) => {
-        stopCategoryActionEvent(event);
-      },
-      onKeydown: (event: KeyboardEvent) => {
-        event.stopPropagation();
-        if (event.key === 'Enter') {
-          event.preventDefault();
-          const text = (event.currentTarget as HTMLElement).textContent || '';
-          categoryRenameDraft.value = text;
-          void handleRenameCategoryInlineSubmit();
-        }
-        if (event.key === 'Escape') {
-          event.preventDefault();
-          clearRenameCategoryEditing();
-        }
-      },
-    });
-  }
-
-  return h('span', { class: 'dictionary-category-node-wrap' }, [
-    h('span', { class: 'dictionary-category-node-text' }, label),
-    h(EditOutlined, {
-      class: 'category-tree-action-icon',
-      onMousedown: (event: MouseEvent) => {
-        stopCategoryActionEvent(event);
-      },
-      onClick: (event: MouseEvent) => {
-        stopCategoryActionEvent(event);
-        startRenameCategory(normalizedPath);
-      },
-    }),
-  ]);
-};
-
-const buildCategoryTreeData = (categories: string[]): CategoryTreeData[] => {
-  const root: CategoryTreeData[] = [];
-  const nodeMap = new Map<string, CategoryTreeData>();
-
-  categories
-    .map((item) => normalizeCategory(item))
-    .filter((item) => item.length > 0)
-    .forEach((categoryPath) => {
-      const segments = categoryPath
-        .split('/')
-        .map((segment) => segment.trim())
-        .filter((segment) => segment.length > 0);
-      if (!segments.length) return;
-
-      let currentPath = '';
-      let parentPath = '';
-      segments.forEach((segment) => {
-        currentPath = currentPath ? `${currentPath}/${segment}` : segment;
-        let node = nodeMap.get(currentPath);
-        if (!node) {
-          node = {
-            title: renderCategoryTreeNodeTitle(currentPath, segment),
-            key: currentPath,
-            children: [],
-            sortLabel: segment,
-          };
-          nodeMap.set(currentPath, node);
-          if (!parentPath) {
-            root.push(node);
-          } else {
-            const parent = nodeMap.get(parentPath);
-            if (parent) {
-              parent.children = parent.children || [];
-              parent.children.push(node);
-            }
-          }
-        }
-        parentPath = currentPath;
-      });
-    });
-
-  const finalize = (nodes: CategoryTreeData[]) => {
-    nodes.sort((a, b) => {
-      const left = a.sortLabel || getCategoryLeafName(a.key);
-      const right = b.sortLabel || getCategoryLeafName(b.key);
-      return left.localeCompare(right, 'zh-Hans-CN');
-    });
-    nodes.forEach((node) => {
-      if (node.children?.length) {
-        finalize(node.children);
-      } else {
-        delete node.children;
-      }
-    });
-  };
-
-  finalize(root);
-  return root;
-};
-
-const categoryTreeData = computed(() => buildCategoryTreeData(categoryOptions.value));
-
-const categoryTreeSelectedKeys = computed(() => (
-  selectedCategory.value ? [selectedCategory.value] : []
-));
-
-const renderCategoryTreeSwitcherIcon = (props: CategoryTreeSwitcherIconProps) => {
-  if (props.isLeaf) {
-    return h('span', { class: 'category-tree-switcher-placeholder' });
-  }
-  return props.expanded
-    ? h(FolderOpenOutlined, { class: 'category-tree-switcher-folder' })
-    : h(FolderOutlined, { class: 'category-tree-switcher-folder' });
-};
-
-const ensureCategoryTreeExpandedByPath = (path: string) => {
-  const normalized = normalizeCategory(path);
-  if (!normalized) return;
-  const parentKeys = buildCategoryValuePath(normalized).slice(0, -1);
-  if (!parentKeys.length) return;
-  const merged = new Set([...categoryTreeExpandedKeys.value, ...parentKeys]);
-  categoryTreeExpandedKeys.value = Array.from(merged);
-};
-
 const unwrapApiData = (res: unknown) => {
   const root = toRecord(res);
   const payload = root.data ?? root;
@@ -692,7 +465,7 @@ const normalizeDictionary = (raw: unknown): DictionaryRow => {
   const contentText = typeof payload.content_text === 'string' && payload.content_text.trim()
     ? payload.content_text
     : content.join('\n');
-  const category = normalizeCategory(payload.category ?? payload.type);
+  const category = normalizeDictionaryCategoryName(payload.category ?? payload.type);
   const count = Number(payload.count);
 
   return {
@@ -725,7 +498,7 @@ const parseDictionaryList = (res: unknown) => {
   return { items, total };
 };
 
-const parseCategoryList = (res: unknown): string[] => {
+const parseCategoryList = (res: unknown) => {
   const payload = unwrapApiData(res);
   const dataBlock = toRecord(payload);
   const rawItems = Array.isArray(dataBlock.items)
@@ -733,10 +506,34 @@ const parseCategoryList = (res: unknown): string[] => {
     : Array.isArray(payload)
       ? payload
       : [];
+  const rawStats = Array.isArray(dataBlock.stats)
+    ? dataBlock.stats
+    : Array.isArray(dataBlock.items_with_count)
+      ? dataBlock.items_with_count
+      : [];
 
-  return rawItems
-    .map((item: unknown) => normalizeCategory(item))
+  const items = rawItems
+    .map((item: unknown) => {
+      if (isRecord(item)) {
+        return normalizeDictionaryCategoryName(item.name ?? item.category ?? item.type);
+      }
+      return normalizeDictionaryCategoryName(item);
+    })
     .filter((item: string) => item.length > 0);
+
+  const stats = rawStats
+    .map((item: unknown) => {
+      const record = toRecord(item);
+      const name = normalizeDictionaryCategoryName(record.name ?? record.category ?? record.type);
+      const count = Number(record.count);
+      return {
+        name,
+        count: Number.isFinite(count) && count >= 0 ? count : 0,
+      };
+    })
+    .filter((item: DictionaryCategoryStat) => item.name.length > 0);
+
+  return { items, stats };
 };
 
 const applyCategoryOptions = (items: string[]) => {
@@ -745,24 +542,29 @@ const applyCategoryOptions = (items: string[]) => {
     dictionaryForm.category,
     ...items,
   ]
-    .map((item) => normalizeCategory(item))
+    .map((item) => normalizeDictionaryCategoryName(item))
     .filter((item) => item.length > 0);
   categoryOptions.value = Array.from(new Set(merged));
 };
 
 const mergeCategoryOptionsFromRows = (rows: DictionaryRow[]) => {
   const items = rows
-    .map((item) => normalizeCategory(item.category || item.type))
+    .map((item) => normalizeDictionaryCategoryName(item.category || item.type))
     .filter((item) => item.length > 0);
   applyCategoryOptions([...categoryOptions.value, ...items]);
 };
 
 const fetchCategories = async () => {
+  categoryLoading.value = true;
   try {
     const res = await listDictionaryCategories('');
-    applyCategoryOptions(parseCategoryList(res));
+    const parsed = parseCategoryList(res);
+    applyCategoryOptions(parsed.items);
+    categoryStats.value = parsed.stats;
   } catch (error) {
     console.error('Failed to fetch dictionary categories', error);
+  } finally {
+    categoryLoading.value = false;
   }
 };
 
@@ -795,6 +597,9 @@ const fetchData = async () => {
     const parsed = parseDictionaryList(res);
     data.value = parsed.items;
     pagination.value.total = parsed.total;
+    if (!selectedCategory.value) {
+      allDictionaryTotal.value = parsed.total;
+    }
     mergeCategoryOptionsFromRows(parsed.items);
     void fetchLatestDictionaries();
   } catch (error: unknown) {
@@ -832,7 +637,7 @@ const handleReset = () => {
 
 const buildDictionarySavePayload = (): DictionarySavePayload | null => {
   const name = dictionaryForm.name.trim();
-  const category = normalizeCategory(dictionaryForm.category);
+  const category = normalizeDictionaryCategoryName(dictionaryForm.category);
   const contentLines = splitNonEmptyLines(dictionaryForm.contentText);
   const contentText = contentLines.join('\n');
   if (!name) {
@@ -854,7 +659,7 @@ const buildDictionarySavePayload = (): DictionarySavePayload | null => {
 
 const fillDictionaryForm = (item: DictionaryRow) => {
   dictionaryForm.name = item.name || '';
-  dictionaryForm.category = normalizeCategory(item.category || item.type);
+  dictionaryForm.category = normalizeDictionaryCategoryName(item.category || item.type);
   dictionaryForm.description = item.description || '';
   dictionaryForm.contentText = item.content_text || '';
 };
@@ -1062,193 +867,13 @@ const handleImport = async (options: UploadRequestOptions) => {
   }
 };
 
-const clearRenameCategoryEditing = () => {
-  categoryRenameEditingValue.value = '';
-  categoryRenameDraft.value = '';
-};
-
-const startRenameCategory = (path: string) => {
-  if (categoryActionLoading.value) return;
-  const normalizedPath = normalizeCategory(path);
-  if (!normalizedPath) return;
-  categoryRenameEditingValue.value = normalizedPath;
-  categoryRenameDraft.value = getCategoryLeafName(normalizedPath);
-  syncRenameCategoryEditorText(categoryRenameDraft.value);
-  focusRenameCategoryInlineEditor();
-};
-
-const openCreateCategoryModal = () => {
-  categoryFormName.value = '';
-  categoryModalVisible.value = true;
-};
-
-const handleCloseCategoryModal = () => {
-  categorySubmitting.value = false;
-};
-
-const handleRenameCategoryInlineSubmit = async () => {
-  const oldPath = normalizeCategory(categoryRenameEditingValue.value);
-  if (!oldPath) return;
-  if (categoryActionLoading.value) return;
-
-  const categoryName = categoryRenameDraft.value.trim();
-  if (!categoryName) {
-    message.warning('分类名称不能为空');
-    focusRenameCategoryInlineEditor();
-    return;
-  }
-  if (categoryName.includes('/')) {
-    message.warning('请输入分类名称，不要包含 /');
-    focusRenameCategoryInlineEditor();
-    return;
-  }
-
-  const parentPath = getCategoryParentPath(oldPath);
-  const newPath = normalizeCategory(parentPath ? `${parentPath}/${categoryName}` : categoryName);
-  if (!newPath) {
-    message.warning('分类名称不能为空');
-    focusRenameCategoryInlineEditor();
-    return;
-  }
-  if (newPath === oldPath) {
-    clearRenameCategoryEditing();
-    return;
-  }
-
-  categoryActionLoading.value = true;
-  try {
-    await updateDictionaryCategory(oldPath, newPath);
-    message.success('分类重命名成功');
-
-    if (pathHasPrefix(selectedCategory.value, oldPath)) {
-      selectedCategory.value = replacePathPrefix(selectedCategory.value, oldPath, newPath);
-    }
-    if (pathHasPrefix(dictionaryForm.category, oldPath)) {
-      dictionaryForm.category = replacePathPrefix(dictionaryForm.category, oldPath, newPath);
-    }
-
-    await fetchCategories();
-    await fetchData();
-    clearRenameCategoryEditing();
-  } catch (error: unknown) {
-    console.error('Rename dictionary category failed', error);
-    message.error(getErrorMessage(error, '分类重命名失败'));
-    focusRenameCategoryInlineEditor();
-  } finally {
-    categoryActionLoading.value = false;
-  }
-};
-
-const handleSubmitCategoryModal = async () => {
-  if (categorySubmitting.value) return;
-  const name = normalizeCategory(categoryFormName.value);
-  if (!name) {
-    message.warning('分类名称不能为空');
-    return;
-  }
-
-  categorySubmitting.value = true;
-  try {
-    await createDictionaryCategory(name);
-    message.success('分类创建成功');
-    categoryModalVisible.value = false;
-    await fetchCategories();
-    await fetchData();
-  } catch (error: unknown) {
-    console.error('Save dictionary category failed', error);
-    message.error(getErrorMessage(error, '分类保存失败'));
-  } finally {
-    categorySubmitting.value = false;
-  }
-};
-
-const handleDeleteCategory = async (path: string) => {
-  const normalizedPath = normalizeCategory(path);
-  if (!normalizedPath || categoryActionLoading.value) return;
-  categoryActionLoading.value = true;
-  try {
-    await deleteDictionaryCategory(normalizedPath);
-    message.success('分类删除成功');
-
-    if (pathHasPrefix(selectedCategory.value, normalizedPath)) {
-      selectedCategory.value = '';
-    }
-    if (pathHasPrefix(dictionaryForm.category, normalizedPath)) {
-      dictionaryForm.category = '';
-    }
-    if (pathHasPrefix(categoryRenameEditingValue.value, normalizedPath)) {
-      clearRenameCategoryEditing();
-    }
-
-    await fetchCategories();
-    await fetchData();
-  } catch (error: unknown) {
-    console.error('Delete dictionary category failed', error);
-    message.error(getErrorMessage(error, '分类删除失败'));
-  } finally {
-    categoryActionLoading.value = false;
-  }
-};
-
-const collapseAllCategoryTree = () => {
-  categoryTreeExpandedKeys.value = [];
-  categoryTreeAutoExpandParent.value = false;
-};
-
-const handleSelectAllCategory = () => {
-  if (!selectedCategory.value) return;
-  selectedCategory.value = '';
-  clearRenameCategoryEditing();
+const handleCategorySelect = (path: string) => {
+  const normalizedPath = normalizeDictionaryCategoryName(path);
+  if (selectedCategory.value === normalizedPath) return;
+  selectedCategory.value = normalizedPath;
   pagination.value.current = 1;
   fetchData();
 };
-
-const handleCategoryTreeSelect = (
-  selectedKeys: (string | number)[],
-  info: CategoryTreeSelectInfo,
-) => {
-  const selectedPath = selectedKeys.length
-    ? normalizeCategory(String(selectedKeys[0]))
-    : '';
-  const fallbackPath = info?.node?.key !== undefined
-    ? normalizeCategory(String(info.node.key))
-    : '';
-  const path = selectedPath || fallbackPath;
-  const hasChildren = Array.isArray(info?.node?.children) && info.node.children.length > 0;
-  if (path && hasChildren) {
-    const expanded = new Set(categoryTreeExpandedKeys.value);
-    if (expanded.has(path)) {
-      expanded.delete(path);
-    } else {
-      expanded.add(path);
-    }
-    categoryTreeExpandedKeys.value = Array.from(expanded);
-    categoryTreeAutoExpandParent.value = false;
-  }
-  const shouldRefresh = path !== selectedCategory.value;
-  selectedCategory.value = path;
-  ensureCategoryTreeExpandedByPath(path);
-  clearRenameCategoryEditing();
-  if (shouldRefresh) {
-    pagination.value.current = 1;
-    fetchData();
-  }
-};
-
-const handleCategoryTreeExpand = (expandedKeys: (string | number)[]) => {
-  categoryTreeExpandedKeys.value = expandedKeys.map((key) => String(key));
-  categoryTreeAutoExpandParent.value = false;
-};
-
-watch(
-  categoryTreeData,
-  () => {
-    if (selectedCategory.value) {
-      ensureCategoryTreeExpandedByPath(selectedCategory.value);
-    }
-  },
-  { immediate: true }
-);
 
 onMounted(() => {
   const init = async () => {
@@ -1277,290 +902,11 @@ onMounted(() => {
       :deep(.card-body) {
         padding: 16px;
       }
+    }
 
-      .sidebar-section {
-        .section-subtitle {
-          font-size: 13px;
-          font-weight: 600;
-          color: $text-color;
-          margin-bottom: 12px;
-          display: flex;
-          align-items: center;
-
-          &::before {
-            content: '';
-            width: 3px;
-            height: 14px;
-            background: $primary-color;
-            margin-right: 8px;
-            border-radius: 2px;
-          }
-        }
-        
-        .category-tree-panel {
-          border: 0;
-          background: transparent;
-          border-radius: 0;
-          padding: 0;
-          box-shadow: none;
-
-          .category-tree-toolbar {
-            display: flex;
-            align-items: center;
-            justify-content: flex-end;
-            gap: 8px;
-            margin-bottom: 6px;
-            padding: 4px 0;
-            background: transparent;
-
-            .category-tree-title {
-              display: none;
-              flex-shrink: 0;
-              font-size: 13px;
-              font-weight: 700;
-              color: #1d4ed8;
-              letter-spacing: 0.02em;
-            }
-
-            .section-actions {
-              display: inline-flex;
-              align-items: center;
-              gap: 2px;
-
-              :deep(.ant-btn-link) {
-                padding: 2px 4px;
-                border-radius: 4px;
-                height: 22px;
-                font-size: 12px;
-                line-height: 1.1;
-                color: $primary-color;
-
-                &:hover {
-                  background: rgba($primary-color, 0.12);
-                  color: $primary-color;
-                }
-              }
-            }
-
-            .category-tree-icon-btn {
-              width: 22px;
-              min-width: 22px;
-              height: 22px;
-              padding: 0;
-              color: #3b82f6;
-            }
-
-            .category-tree-icon-btn:hover {
-              color: #1d4ed8;
-              background: rgba(37, 99, 235, 0.1);
-            }
-          }
-
-          .category-tree-all {
-            min-height: 34px;
-            line-height: 32px;
-            border-radius: 4px;
-            border: 0;
-            padding-inline: 11px;
-            transition: background-color 0.2s ease, color 0.2s ease;
-            color: #334155;
-            font-size: 15px;
-            font-weight: 700;
-            position: relative;
-            margin-bottom: 4px;
-            cursor: pointer;
-          }
-
-          .category-tree-all:hover {
-            background: rgba(37, 99, 235, 0.06);
-          }
-
-          .category-tree-all--active {
-            background: rgba(37, 99, 235, 0.12);
-            color: #1d4ed8;
-            font-weight: 760;
-          }
-
-          .category-tree-all--active::before {
-            content: '';
-            position: absolute;
-            left: 0;
-            top: 4px;
-            bottom: 4px;
-            width: 3px;
-            border-radius: 2px;
-            background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
-          }
-
-          .dictionary-category-tree {
-            max-height: 248px;
-            overflow: auto;
-            padding: 0 2px 2px 0;
-            border-radius: 0;
-            background: transparent;
-
-            &::-webkit-scrollbar {
-              width: 6px;
-            }
-
-            &::-webkit-scrollbar-track {
-              background: transparent;
-            }
-
-            &::-webkit-scrollbar-thumb {
-              background: rgba($primary-color, 0.24);
-              border-radius: 999px;
-            }
-
-            :deep(.ant-tree) {
-              background: transparent;
-            }
-
-            :deep(.ant-tree-treenode) {
-              padding-block: 1px;
-              transition: transform 0.16s ease;
-            }
-
-            :deep(.ant-tree-switcher) {
-              color: rgba(59, 130, 246, 0.76);
-              transition: color 0.2s ease;
-            }
-
-            :deep(.category-tree-switcher-folder) {
-              font-size: 14px;
-              color: $primary-color;
-              transition: transform 0.2s ease, color 0.2s ease;
-            }
-
-            :deep(.ant-tree-treenode-switcher-open .category-tree-switcher-folder) {
-              transform: translateY(-0.5px) scale(1.03);
-              color: $primary-600;
-            }
-
-            :deep(.category-tree-switcher-placeholder) {
-              width: 14px;
-              display: inline-block;
-            }
-
-            :deep(.ant-tree-node-content-wrapper) {
-              min-height: 34px;
-              line-height: 32px;
-              border-radius: 4px;
-              border: 0;
-              padding-inline: 11px;
-              transition: background-color 0.2s ease, color 0.2s ease;
-              color: #334155;
-              position: relative;
-            }
-
-            :deep(.ant-tree-title) {
-              max-width: 100%;
-            }
-
-            :deep(.ant-tree-node-content-wrapper:hover) {
-              background: rgba(37, 99, 235, 0.06);
-            }
-
-            :deep(.ant-tree-node-content-wrapper.ant-tree-node-selected) {
-              background: rgba(37, 99, 235, 0.12);
-              color: #1d4ed8;
-            }
-
-            :deep(.ant-tree-node-content-wrapper.ant-tree-node-selected::before) {
-              content: '';
-              position: absolute;
-              left: 0;
-              top: 4px;
-              bottom: 4px;
-              width: 3px;
-              border-radius: 2px;
-              background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
-            }
-
-            :deep(.ant-tree-switcher:hover) {
-              color: #2563eb;
-            }
-
-            :deep(.ant-tree-treenode-switcher-open) {
-              animation: category-node-open 0.16s ease;
-            }
-
-            :deep(.ant-tree-indent-unit) {
-              position: relative;
-            }
-
-            :deep(.ant-tree-indent-unit::after) {
-              content: '';
-              position: absolute;
-              inset: 6px auto 6px 50%;
-              width: 1px;
-              background: rgba(148, 163, 184, 0.24);
-              transform: translateX(-50%);
-            }
-          }
-        }
-
-        .dictionary-category-node-wrap {
-          width: 100%;
-          min-width: 0;
-          display: flex;
-          align-items: center;
-          gap: 6px;
-        }
-
-        .dictionary-category-node-text {
-          display: block;
-          flex: 1;
-          min-width: 0;
-          line-height: 1.3;
-          font-size: 15px;
-          font-weight: 700;
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-        }
-
-        .category-tree-action-icon {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          width: 24px;
-          min-width: 24px;
-          height: 24px;
-          padding: 5px;
-          border-radius: 50%;
-          color: $primary-color;
-          font-size: 14px;
-          opacity: 0;
-          flex-shrink: 0;
-          transition: opacity 0.2s ease, color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
-
-          &:hover {
-            color: $primary-color;
-            background: rgba($primary-color, 0.12);
-            box-shadow: 0 0 0 1px rgba($primary-color, 0.18) inset;
-          }
-        }
-
-        :deep(.ant-tree-node-content-wrapper:hover .category-tree-action-icon),
-        :deep(.ant-tree-node-content-wrapper.ant-tree-node-selected .category-tree-action-icon) {
-          opacity: 1;
-        }
-
-        .dictionary-category-rename-editor {
-          display: block;
-          width: 100%;
-          min-height: 20px;
-          line-height: 1.3;
-          padding: 0;
-          border: none;
-          border-radius: 0;
-          background: transparent;
-          box-shadow: none;
-          outline: none;
-          font-size: inherit;
-          color: inherit;
-        }
+    .dictionary-category-card {
+      :deep(.card-body) {
+        padding: 0;
       }
     }
 

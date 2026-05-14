@@ -1,7 +1,11 @@
 export const copyText = async (text: string) => {
   if (navigator.clipboard && window.isSecureContext) {
-    await navigator.clipboard.writeText(text);
-    return;
+    try {
+      await navigator.clipboard.writeText(text);
+      return;
+    } catch (error) {
+      console.warn('Clipboard API write failed, fallback to execCommand', error);
+    }
   }
 
   const textarea = document.createElement('textarea');

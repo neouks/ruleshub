@@ -32,12 +32,18 @@ type SeverityStats struct {
 	Count    int    `json:"count"`
 }
 
+type SourceStats struct {
+	Source string `json:"source"`
+	Count  int    `json:"count"`
+}
+
 type DashboardStats struct {
 	POCCount                 int64           `json:"poc_count"`
 	FingerprintCount         int64           `json:"fingerprint_count"`
 	DictionaryCount          int64           `json:"dictionary_count"`
 	POCTagStats              []TagStats      `json:"poc_tag_stats"`
 	POCSeverityStats         []SeverityStats `json:"poc_severity_stats"`
+	POCSourceStats           []SourceStats   `json:"poc_source_stats"`
 	Sources                  []string        `json:"sources"`
 	NewPOCsLast7Days         int64           `json:"new_pocs_last_7_days"`
 	NewFingerprintsLast7Days int64           `json:"new_fingerprints_last_7_days"`
@@ -80,20 +86,34 @@ func (s *DashboardService) GetStats(ctx context.Context) (*DashboardStats, error
 		pocSeverityStats = append(pocSeverityStats, SeverityStats{Severity: s.ID, Count: s.Count})
 	}
 
-	// 4. New POCs Last 7 Days
+	// 4. POC Source Stats
+	sourceStats, err := s.pocRepo.CountSources(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var pocSourceStats []SourceStats
+	for _, item := range sourceStats {
+		source := item.ID
+		if source == "" {
+			continue
+		}
+		pocSourceStats = append(pocSourceStats, SourceStats{Source: source, Count: item.Count})
+	}
+
+	// 5. New POCs Last 7 Days
 	last7Days := time.Now().AddDate(0, 0, -7)
 	newPOCsCount, err := s.pocRepo.Count(ctx, bson.M{"created_at": bson.M{"$gte": last7Days}})
 	if err != nil {
 		return nil, err
 	}
 
-	// 5. Sources
+	// 6. Sources
 	sources, err := s.pocRepo.ListSources(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	// 6. New Fingerprints Last 7 Days
+	// 7. New Fingerprints Last 7 Days
 	newFPsCount, err := s.fpRepo.Count(ctx, bson.M{"created_at": bson.M{"$gte": last7Days}})
 	if err != nil {
 		return nil, err
@@ -105,6 +125,7 @@ func (s *DashboardService) GetStats(ctx context.Context) (*DashboardStats, error
 		DictionaryCount:          dictCount,
 		POCTagStats:              pocTagStats,
 		POCSeverityStats:         pocSeverityStats,
+		POCSourceStats:           pocSourceStats,
 		Sources:                  sources,
 		NewPOCsLast7Days:         newPOCsCount,
 		NewFingerprintsLast7Days: newFPsCount,

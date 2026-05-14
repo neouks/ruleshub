@@ -4,6 +4,24 @@
       <aside class="filter-sidebar">
         <CyberCard title="资产过滤" class="sidebar-card">
           <div class="sidebar-section">
+            <div class="section-subtitle">来源</div>
+            <div class="tag-rank source-rank">
+              <div v-for="item in sourceStatsView" :key="item.value" class="tag-rank-item">
+                <a-checkbox
+                  class="tag-checkbox"
+                  :checked="sourceFilter === item.value"
+                  @change="handleSourceToggle(item.value)"
+                >
+                  <span class="source-label" :title="item.value">{{ item.value }}</span>
+                </a-checkbox>
+                <span class="tag-count">{{ item.count }}</span>
+              </div>
+            </div>
+          </div>
+
+          <a-divider />
+
+          <div class="sidebar-section">
             <div class="section-subtitle">危害</div>
             <div class="tag-rank">
               <div v-for="item in severityStatsView" :key="item.value" class="tag-rank-item">
@@ -131,20 +149,18 @@
                     <template #icon><reload-outlined /></template>
                   </a-button>
                 </a-tooltip>
+                <a-button :loading="nucleiUpdating" @click="handleUpdateNucleiTemplates">
+                  <template #icon><cloud-download-outlined /></template>
+                  同步 Nuclei Template
+                </a-button>
                 <a-button :loading="exportLoading" @click="handleExport">
                   <template #icon><download-outlined /></template>
                   导出
                 </a-button>
-                <a-upload
-                  :show-upload-list="false"
-                  accept=".zip,application/zip"
-                  :custom-request="handleImportPocs"
-                >
-                  <a-button :loading="importLoading">
-                    <template #icon><upload-outlined /></template>
-                    导入
-                  </a-button>
-                </a-upload>
+                <a-button :loading="importLoading" @click="openImportModal">
+                  <template #icon><upload-outlined /></template>
+                  导入
+                </a-button>
                 <a-popconfirm
                   v-if="selectedRowKeys.length > 0"
                   title="确认删除选中的 POC？"
@@ -218,9 +234,11 @@
                     </a-form-item>
                     <a-form-item label="风险等级" class="search-item severity">
                       <a-select
-                        v-model:value="selectedSeveritySingle"
+                        v-model:value="selectedSeverity"
+                        mode="multiple"
                         allow-clear
                         placeholder="选择风险等级"
+                        :max-tag-count="3"
                         :getPopupContainer="getToolbarPopupContainer"
                         popupClassName="search-filter-dropdown"
                         :dropdownAlign="selectDropdownAlign"
@@ -235,7 +253,7 @@
                       <a-range-picker
                         v-model:value="dateRange"
                         class="date-range-inline"
-                        :getPopupContainer="getToolbarPopupContainer"
+                        :getPopupContainer="getGlobalPopupContainer"
                         placement="bottomLeft"
                       />
                     </a-form-item>
@@ -338,6 +356,7 @@
                   >
                     <a-button class="detail-action-btn" danger size="middle" :loading="detailDeleting">删除</a-button>
                   </a-popconfirm>
+                  <a-button class="detail-action-btn" size="middle" :loading="detailTesting" @click="handleTestDetailPoc">测试POC</a-button>
                   <a-button class="detail-action-btn" size="middle" @click="handleOpenInNewTab">在新页打开</a-button>
                 </template>
                 <template v-else>
@@ -406,11 +425,14 @@
       </div>
     </a-modal>
 
+    <PocTestModal v-model:open="detailTestModalVisible" :poc="detailData" />
+
     <a-modal
       v-model:open="createModalVisible"
       title="POC 生成器（支持多步骤）"
       width="1240px"
       centered
+      wrap-class-name="poc-outline-modal"
       :confirm-loading="creatingPoc"
       ok-text="保存 POC"
       cancel-text="取消"
@@ -539,6 +561,164 @@
       </div>
     </a-modal>
 
+    <a-modal
+      v-model:open="importModalVisible"
+      title="导入 POC"
+      width="680px"
+      wrap-class-name="poc-outline-modal poc-import-dialog"
+      :confirm-loading="importLoading"
+      ok-text="开始导入"
+      cancel-text="取消"
+      centered
+      @ok="handleSubmitImport"
+      @cancel="handleCloseImportModal"
+    >
+      <div class="poc-import-modal">
+        <div class="poc-import-card-grid">
+          <div class="poc-import-card">
+            <div class="poc-import-card__label">来源</div>
+            <a-input v-model:value="importForm.source" allow-clear placeholder="例如：import_upload / nuclei-sync / custom-team" />
+          </div>
+        </div>
+        <div class="poc-import-file-card">
+          <div class="poc-import-card__label">导入文件</div>
+          <a-upload-dragger
+            :file-list="importFileList"
+            :multiple="false"
+            :before-upload="handleSelectImportFile"
+            @remove="handleRemoveImportFile"
+            accept=".yaml,.yml,.zip,application/zip,text/yaml,application/x-yaml"
+          >
+            <p class="ant-upload-drag-icon">
+              <upload-outlined />
+            </p>
+            <p class="ant-upload-text">拖拽文件到此处，或点击选择文件</p>
+            <p class="ant-upload-hint">支持单 POC、多 POC YAML 文档，或 ZIP 压缩包。</p>
+          </a-upload-dragger>
+        </div>
+      </div>
+    </a-modal>
+
+    <a-modal
+      v-model:open="importProgressVisible"
+      title="POC 导入进度"
+      :footer="null"
+      :closable="!importLoading"
+      :mask-closable="!importLoading"
+      centered
+      width="640px"
+      @cancel="handleCloseImportProgress"
+    >
+      <div class="poc-import-progress-modal">
+        <div class="poc-import-progress-summary">
+          已处理 {{ importProgress.processed }} / {{ importProgress.total }}，成功 {{ importProgress.imported }}，失败 {{ importProgress.failed }}，重复 {{ importProgress.duplicates }}
+        </div>
+        <a-progress
+          :percent="importProgress.total ? Math.min(100, Math.round((importProgress.processed / importProgress.total) * 100)) : 0"
+          :status="importProgress.status === 'completed_with_errors' ? 'exception' : importProgress.status === 'completed' ? 'success' : 'active'"
+        />
+        <div class="poc-import-progress-meta">
+          <span>来源 {{ importProgress.source || '-' }}</span>
+          <span>模式 {{ importProgress.mode || '-' }}</span>
+        </div>
+        <div v-if="(importProgress.items || []).length" class="poc-import-progress-table">
+          <div class="poc-import-progress-head">
+            <span>文件名称</span>
+            <span>状态</span>
+          </div>
+          <div class="poc-import-progress-body">
+            <div v-for="item in importProgress.items || []" :key="item.name" class="poc-import-progress-row">
+              <div class="poc-import-progress-name" :title="item.name">{{ item.name }}</div>
+              <div class="poc-import-progress-state">
+                <loading-outlined v-if="item.status === 'running'" class="nuclei-state-icon nuclei-state-icon--running" />
+                <check-circle-filled v-else-if="item.status === 'success'" class="nuclei-state-icon nuclei-state-icon--success" />
+                <span v-else-if="item.status === 'duplicate'" class="nuclei-state-icon nuclei-state-icon--skipped">i</span>
+                <span v-else-if="item.status === 'failed'" class="nuclei-state-icon nuclei-state-icon--failed">!</span>
+                <span v-else class="nuclei-state-icon nuclei-state-icon--cancelled">-</span>
+                <span class="nuclei-update-state-text">{{ getPocImportItemStatusText(item) }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="nuclei-update-actions">
+          <a-button
+            v-if="importLoading"
+            danger
+            :loading="importCancelling"
+            @click="handleCancelImport"
+          >
+            终止导入
+          </a-button>
+          <a-button v-else type="primary" @click="handleCloseImportProgress">
+            关闭
+          </a-button>
+        </div>
+      </div>
+    </a-modal>
+
+    <a-modal
+      v-model:open="nucleiProgressVisible"
+      title="Nuclei Template 同步任务"
+      :footer="null"
+      :closable="!nucleiUpdating"
+      :mask-closable="!nucleiUpdating"
+      centered
+      width="520px"
+      @cancel="handleCloseNucleiProgress"
+    >
+      <div class="nuclei-update-modal">
+        <div class="nuclei-update-summary">{{ nucleiProgressText }}</div>
+        <a-progress
+          :percent="nucleiProgressPercent"
+          :status="nucleiProgressStatus"
+        />
+        <div class="nuclei-update-meta">
+          <span>已处理 {{ nucleiProcessedCount }} / {{ nucleiProgress.new_count }}</span>
+          <span>等级 {{ nucleiProgressSeverityText }}</span>
+          <span>成功 {{ nucleiProgress.pulled }}</span>
+          <span v-if="nucleiProgress.skipped">跳过 {{ nucleiProgress.skipped }}</span>
+          <span v-if="nucleiProgress.failed">失败 {{ nucleiProgress.failed }}</span>
+        </div>
+        <div v-if="nucleiVisibleProgressItems.length" class="nuclei-update-table-wrap">
+          <div class="nuclei-update-table-head">
+            <span>模板名称</span>
+            <span>状态</span>
+          </div>
+          <div class="nuclei-update-table-body">
+            <div
+              v-for="item in nucleiVisibleProgressItems"
+              :key="item.file_path"
+              class="nuclei-update-row"
+              :class="`is-${item.status}`"
+            >
+              <div class="nuclei-update-name" :title="item.name">{{ item.name }}</div>
+              <div class="nuclei-update-state">
+                <loading-outlined v-if="item.status === 'running'" class="nuclei-state-icon nuclei-state-icon--running" />
+                <check-circle-filled v-else-if="item.status === 'success'" class="nuclei-state-icon nuclei-state-icon--success" />
+                <span v-else-if="item.status === 'failed'" class="nuclei-state-icon nuclei-state-icon--failed">!</span>
+                <span v-else-if="item.status === 'cancelled'" class="nuclei-state-icon nuclei-state-icon--cancelled">-</span>
+                <span v-else-if="item.status === 'skipped'" class="nuclei-state-icon nuclei-state-icon--skipped">i</span>
+                <span class="nuclei-update-state-text" :title="getNucleiItemStatusText(item)">{{ getNucleiItemStatusText(item) }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="nuclei-update-actions">
+          <a-button
+            v-if="nucleiUpdating"
+            danger
+            :loading="nucleiCancelling"
+            @click="handleCancelNucleiUpdate"
+          >
+            终止同步
+          </a-button>
+          <a-button v-else type="primary" @click="handleCloseNucleiProgress">
+            关闭
+          </a-button>
+        </div>
+      </div>
+    </a-modal>
+
   </PageContainer>
 </template>
 
@@ -546,16 +726,16 @@
 import { ref, onMounted, onBeforeUnmount, nextTick, computed, reactive, watch, h } from 'vue';
 import type { Dayjs } from 'dayjs';
 import { useRouter } from 'vue-router';
-import { message, Popconfirm } from 'ant-design-vue';
-import { DownloadOutlined, PlusOutlined, UpOutlined, DownOutlined, DeleteOutlined, UploadOutlined, EditOutlined, ReloadOutlined, FolderOutlined, FolderOpenOutlined, ShrinkOutlined } from '@ant-design/icons-vue';
+import { message, Modal, Popconfirm } from 'ant-design-vue';
+import { DownloadOutlined, PlusOutlined, UpOutlined, DownOutlined, DeleteOutlined, UploadOutlined, EditOutlined, ReloadOutlined, FolderOutlined, FolderOpenOutlined, ShrinkOutlined, CloudDownloadOutlined, LoadingOutlined, CheckCircleFilled } from '@ant-design/icons-vue';
 import { useTableSelection } from '@/composables/useTableSelection';
 import { useTagDisplay } from '@/composables/useTagDisplay';
 import PageContainer from '@/components/PageContainer.vue';
 import CyberCard from '@/components/CyberCard.vue';
 import CodeViewer from '@/components/CodeViewer.vue';
 import { getDashboardStats } from '@/api/dashboard';
-import { createPoc, createPocCategory as createPocCategoryApi, updatePocCategory as updatePocCategoryApi, deletePocCategory as deletePocCategoryApi, listPocCategories, listPocs, getPocDetail, updatePoc, deletePoc, createPocShare } from '@/api/poc';
-import { exportPocs, importPocs } from '@/api/transfer';
+import { createPoc, createPocCategory as createPocCategoryApi, updatePocCategory as updatePocCategoryApi, deletePocCategory as deletePocCategoryApi, listPocCategories, listPocs, getPocDetail, updatePoc, deletePoc, createPocShare, checkNucleiTemplatesUpdate, startNucleiTemplatesUpdate, getNucleiTemplatesUpdateStatus, cancelNucleiTemplatesUpdate, type NucleiTemplateUpdateItem, type NucleiTemplateUpdateJob } from '@/api/poc';
+import { exportPocs, importPocs, getPocImportStatus, cancelPocImport, type PocImportItem, type PocImportStatusResponse } from '@/api/transfer';
 import { copyText } from '@/utils/clipboard';
 import { downloadBlob, resolveDownloadFilename } from '@/utils/download';
 import { getErrorMessage } from '@/utils/error';
@@ -574,21 +754,17 @@ import { createTablePagination } from '@/utils/tableState';
 import { getStableTagStyle } from '@/utils/tagColor';
 import { formatDateTime } from '@/utils/date';
 import { splitNonEmptyLines } from '@/utils/text';
+import PocTestModal from './PocTestModal.vue';
 import { usePocGenerator } from './usePocGenerator';
-import type { DashboardStats, POC, PocTagStat, PocSeverityStat } from '@/types/api';
+import type { DashboardStats, POC, PocSourceStat, PocTagStat, PocSeverityStat } from '@/types/api';
 
 const selectedSeverity = ref<string[]>([]);
-const selectedSeveritySingle = computed<string | undefined>({
-  get: () => selectedSeverity.value[0] || undefined,
-  set: (value) => {
-    selectedSeverity.value = value ? [value] : [];
-  },
-});
 const selectedTags = ref<string[]>([]);
 const dateRange = ref<Dayjs[]>([]);
 const loading = ref(false);
 const topTags = ref<string[]>([]);
 const tagStats = ref<PocTagStat[]>([]);
+const sourceStats = ref<PocSourceStat[]>([]);
 const sourceOptions = ref<string[]>([]);
 const keyword = ref('');
 const content = ref('');
@@ -600,8 +776,49 @@ const categoryTreeAutoExpandParent = ref(false);
 const sortField = ref('');
 const sortOrder = ref('');
 const searchExpanded = ref(false);
+const nucleiUpdating = ref(false);
+const nucleiCancelling = ref(false);
+const nucleiProgressVisible = ref(false);
+const nucleiProgress = ref<NucleiTemplateUpdateJob>({
+  id: '',
+  status: 'idle',
+  remote_count: 0,
+  local_count: 0,
+  new_count: 0,
+  pulled: 0,
+  created: 0,
+  updated: 0,
+  skipped: 0,
+  failed: 0,
+  severities: ['critical', 'high', 'medium', 'low'],
+  items: [],
+});
+const nucleiSyncSeverities = ref<string[]>(['critical', 'high', 'medium', 'low']);
+const nucleiSeveritySelectorOpen = ref(false);
+const nucleiDismissedSuccessKeys = ref<string[]>([]);
+const nucleiSuccessDismissQueuedKeys = ref<string[]>([]);
 const exportLoading = ref(false);
 const importLoading = ref(false);
+const importModalVisible = ref(false);
+const importProgressVisible = ref(false);
+const importCancelling = ref(false);
+const importForm = reactive({
+  source: 'import_upload',
+});
+const importFile = ref<File | null>(null);
+const importFileList = ref<unknown[]>([]);
+const importProgress = ref<PocImportStatusResponse>({
+  id: '',
+  status: 'idle',
+  source: 'import_upload',
+  mode: 'auto',
+  total: 0,
+  processed: 0,
+  imported: 0,
+  failed: 0,
+  duplicates: 0,
+  items: [],
+});
 const refreshBtnAnimating = ref(false);
 const { selectedRowKeys, rowSelection, clearSelection } = useTableSelection();
 const batchDeleting = ref(false);
@@ -629,6 +846,16 @@ const TAG_DONUT_COLORS = [
   '#475569',
   '#cbd5e1',
 ];
+const DEFAULT_NUCLEI_SYNC_SEVERITIES = ['critical', 'high', 'medium', 'low'];
+const NUCLEI_SYNC_SEVERITY_OPTIONS = [
+  { value: 'critical', label: 'Critical' },
+  { value: 'high', label: 'High' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'low', label: 'Low' },
+  { value: 'info', label: 'Info' },
+  { value: 'unknown', label: 'Unknown' },
+];
+const NUCLEI_SYNC_SEVERITY_SET = new Set(NUCLEI_SYNC_SEVERITY_OPTIONS.map((item) => item.value));
 
 interface TagDonutDatum extends PocTagStat {
   color: string;
@@ -650,6 +877,8 @@ const severities = ref([
 ]);
 
 let refreshBtnTimer: ReturnType<typeof setTimeout> | null = null;
+let nucleiProgressTimer: number | null = null;
+let importProgressTimer: number | null = null;
 const tagDonutData = ref<TagDonutDatum[]>([]);
 const tagDonutTotal = computed(() => tagDonutData.value.reduce((sum, item) => sum + item.count, 0));
 const tagDonutTotalText = computed(() => {
@@ -667,6 +896,8 @@ const detailEditing = ref(false);
 const detailEditSaving = ref(false);
 const detailDeleting = ref(false);
 const detailShareCreating = ref(false);
+const detailTesting = ref(false);
+const detailTestModalVisible = ref(false);
 const detailEditSource = ref('');
 const detailEditFields = reactive<PocEditableFields>(createEmptyPocEditableFields());
 
@@ -769,6 +1000,8 @@ const getToolbarPopupContainer = (triggerNode: HTMLElement) => {
     || document.body;
 };
 
+const getGlobalPopupContainer = () => document.body;
+
 const getGeneratorPopupContainer = (triggerNode: HTMLElement) => {
   return triggerNode.closest('.ant-form-item-control-input-content') as HTMLElement
     || triggerNode.closest('.generator-pane--left') as HTMLElement
@@ -777,6 +1010,15 @@ const getGeneratorPopupContainer = (triggerNode: HTMLElement) => {
 };
 
 const getRowKey = (record: POC) => record.id;
+
+const patchPocListItem = (next: POC) => {
+  const index = data.value.findIndex((item) => item.id === next.id);
+  if (index === -1) return;
+  data.value.splice(index, 1, {
+    ...data.value[index],
+    ...next,
+  });
+};
 
 const toggleSearchPanel = () => {
   searchExpanded.value = !searchExpanded.value;
@@ -1101,6 +1343,13 @@ interface UploadRequestOptions {
   file?: File;
   onError?: (error: Error) => void;
   onSuccess?: (response?: unknown) => void;
+}
+
+interface UploadFileLike {
+  uid?: string;
+  name?: string;
+  originFileObj?: File;
+  status?: string;
 }
 
 interface TablePaginationChange {
@@ -1579,38 +1828,132 @@ const handleExport = async () => {
   }
 };
 
-const handleImportPocs = async (options: UploadRequestOptions) => {
-  const file = options.file;
-  if (!file) {
-    message.error('未获取到导入文件');
-    options.onError?.(new Error('file is required'));
-    return;
+const stopImportProgressPolling = () => {
+  if (importProgressTimer) {
+    window.clearInterval(importProgressTimer);
+    importProgressTimer = null;
   }
+};
 
-  const filename = file.name.toLowerCase();
-  if (!filename.endsWith('.zip')) {
-    message.warning('POC 导入仅支持 .zip 文件');
-    options.onError?.(new Error('invalid file type'));
+const startImportProgressPolling = () => {
+  stopImportProgressPolling();
+  importProgressTimer = window.setInterval(() => {
+    void refreshImportProgress();
+  }, 1000);
+};
+
+const refreshImportProgress = async () => {
+  const status = await getPocImportStatus();
+  importProgress.value = status;
+  if (status.status !== 'running') {
+    stopImportProgressPolling();
+    importLoading.value = false;
+    importCancelling.value = false;
+    pagination.value.current = 1;
+    await fetchData();
+    await loadDashboardStats();
+    if (status.status === 'completed_with_errors') {
+      message.warning(`导入完成，成功 ${status.imported} 条，失败 ${status.failed} 条，重复 ${status.duplicates} 条`);
+    } else if (status.status === 'completed') {
+      message.success(`导入完成，成功 ${status.imported} 条，失败 ${status.failed} 条，重复 ${status.duplicates} 条`);
+    } else if (status.status === 'cancelled') {
+      message.warning(`导入已终止，成功 ${status.imported} 条，失败 ${status.failed} 条，重复 ${status.duplicates} 条`);
+    }
+  }
+};
+
+const resetImportForm = () => {
+  importForm.source = 'import_upload';
+  importFile.value = null;
+  importFileList.value = [];
+};
+
+const openImportModal = () => {
+  if (importLoading.value) return;
+  resetImportForm();
+  importModalVisible.value = true;
+};
+
+const handleCloseImportModal = () => {
+  if (importLoading.value) return;
+  resetImportForm();
+};
+
+const handleSelectImportFile = (file: UploadFileLike) => {
+  const rawFile = file.originFileObj || (file as unknown as File);
+  importFile.value = rawFile;
+  importFileList.value = [{
+    uid: file.uid || rawFile.name,
+    name: rawFile.name,
+    status: 'done',
+  }];
+  return false;
+};
+
+const handleRemoveImportFile = () => {
+  importFile.value = null;
+  importFileList.value = [];
+};
+
+const handleSubmitImport = async () => {
+  if (!importFile.value) {
+    message.warning('请先选择导入文件');
     return;
   }
 
   const formData = new FormData();
-  formData.append('file', file);
+  formData.append('file', importFile.value);
+  formData.append('source', importForm.source.trim() || 'import_upload');
 
   importLoading.value = true;
   try {
-    const res = await importPocs(formData);
-    message.success('导入成功');
-    options.onSuccess?.(res);
-    pagination.value.current = 1;
-    await fetchData();
-    await loadDashboardStats();
+    const job = await importPocs(formData);
+    importProgress.value = job;
+    importModalVisible.value = false;
+    importProgressVisible.value = true;
+    startImportProgressPolling();
+    await refreshImportProgress();
   } catch (error: unknown) {
     console.error('Import POCs failed', error);
-    message.error(getErrorMessage(error, '导入失败'));
-    options.onError?.(new Error(getErrorMessage(error, '导入失败')));
-  } finally {
     importLoading.value = false;
+    message.error(getErrorMessage(error, '导入失败'));
+  }
+};
+
+const handleCloseImportProgress = () => {
+  if (importLoading.value) return;
+  importProgressVisible.value = false;
+};
+
+const handleCancelImport = async () => {
+  if (!importLoading.value || importCancelling.value) return;
+  importCancelling.value = true;
+  try {
+    const status = await cancelPocImport();
+    importProgress.value = status;
+    message.warning('已提交 POC 导入终止请求');
+    startImportProgressPolling();
+  } catch (error: unknown) {
+    console.error('Cancel POC import failed', error);
+    importCancelling.value = false;
+    message.error(getErrorMessage(error, '终止导入失败'));
+  }
+};
+
+const getPocImportItemStatusText = (item: PocImportItem) => {
+  switch (item.status) {
+    case 'running':
+      return '导入中';
+    case 'success':
+      return '已完成';
+    case 'duplicate':
+      return '重复';
+    case 'failed':
+      return '失败';
+    case 'cancelled':
+      return '已终止';
+    default:
+      return '待处理';
   }
 };
 
@@ -1633,6 +1976,33 @@ const severityStatsView = computed(() => {
   return severities.value.map((item) => ({
     ...item,
     count: typeof item.count === 'number' ? item.count : 0,
+  }));
+});
+
+const sourceStatsView = computed(() => {
+  const globalCounts = new Map<string, number>();
+  sourceStats.value.forEach((item) => {
+    const key = String(item?.source || '').trim();
+    if (!key) return;
+    const count = Number(item?.count || 0);
+    globalCounts.set(key, Number.isFinite(count) ? count : 0);
+  });
+
+  const candidates = Array.from(
+    new Set(
+      [...sourceOptions.value, sourceFilter.value, ...Array.from(globalCounts.keys())]
+        .map((item) => String(item || '').trim())
+        .filter((item) => item.length > 0),
+    ),
+  ).sort((a, b) => {
+    const countDiff = (globalCounts.get(b) ?? 0) - (globalCounts.get(a) ?? 0);
+    if (countDiff !== 0) return countDiff;
+    return a.localeCompare(b, 'en', { sensitivity: 'base' });
+  });
+
+  return candidates.map((value) => ({
+    value,
+    count: globalCounts.get(value) ?? 0,
   }));
 });
 
@@ -1675,6 +2045,8 @@ const loadDashboardStats = async () => {
     const payload = res as Partial<DashboardStats>;
     applySeverityStats(payload.poc_severity_stats || []);
     applyTagStats(payload.poc_tag_stats || []);
+    applySourceStats(payload.poc_source_stats || []);
+    updateSourceOptions(payload);
   } catch (error) {
     console.error('Failed to load dashboard stats', error);
   }
@@ -1750,8 +2122,360 @@ const handleToolbarRefresh = () => {
   handleReset();
 };
 
+const nucleiProcessedCount = computed(() => {
+  return Number(nucleiProgress.value.pulled || 0)
+    + Number(nucleiProgress.value.skipped || 0)
+    + Number(nucleiProgress.value.failed || 0);
+});
+
+const nucleiVisibleProgressItems = computed(() => {
+  const items = Array.isArray(nucleiProgress.value.items) ? nucleiProgress.value.items : [];
+  const dismissed = new Set(nucleiDismissedSuccessKeys.value);
+  return items.filter((item) => item.status !== 'success' || !dismissed.has(item.file_path));
+});
+
+const nucleiProgressPercent = computed(() => {
+  const total = Number(nucleiProgress.value.new_count || 0);
+  if (!total) return 0;
+  return Math.min(100, Math.round((nucleiProcessedCount.value / total) * 100));
+});
+
+const nucleiProgressStatus = computed(() => {
+  if (nucleiProgress.value.status === 'completed_with_errors') return 'exception';
+  if (nucleiProgress.value.status === 'completed') return 'success';
+  if (nucleiProgress.value.status === 'cancelled') return 'exception';
+  return 'active';
+});
+
+const normalizeNucleiSyncSeverities = (values: unknown): string[] => {
+  if (!Array.isArray(values)) return [];
+  const seen = new Set<string>();
+  const next: string[] = [];
+  for (const value of values) {
+    const key = String(value || '').trim().toLowerCase();
+    if (!key || seen.has(key) || !NUCLEI_SYNC_SEVERITY_SET.has(key)) continue;
+    seen.add(key);
+    next.push(key);
+  }
+  return next;
+};
+
+const formatNucleiSeverityLabel = (value: string) => {
+  const key = String(value || '').trim().toLowerCase();
+  if (!key) return '-';
+  return key.charAt(0).toUpperCase() + key.slice(1);
+};
+
+const toggleNucleiSeveritySelection = (value: string) => {
+  const key = String(value || '').trim().toLowerCase();
+  if (!NUCLEI_SYNC_SEVERITY_SET.has(key)) return;
+  const current = new Set(nucleiSyncSeverities.value);
+  if (current.has(key)) {
+    current.delete(key);
+  } else {
+    current.add(key);
+  }
+  nucleiSyncSeverities.value = normalizeNucleiSyncSeverities(Array.from(current));
+};
+
+const formatNucleiSeverityScope = (values: unknown) => {
+  const normalized = normalizeNucleiSyncSeverities(values);
+  if (!normalized.length) return '未配置';
+  return normalized.map((item) => formatNucleiSeverityLabel(item)).join(' / ');
+};
+
+const nucleiProgressSeverityText = computed(() =>
+  formatNucleiSeverityScope(
+    Array.isArray(nucleiProgress.value.severities) && nucleiProgress.value.severities.length
+      ? nucleiProgress.value.severities
+      : DEFAULT_NUCLEI_SYNC_SEVERITIES,
+  ),
+);
+
+const nucleiProgressText = computed(() => {
+  const total = Number(nucleiProgress.value.new_count || 0);
+  if (nucleiProgress.value.status === 'running') {
+    return `已识别 ${total} 个候选差异条目，正在执行增量同步。`;
+  }
+  if (nucleiProgress.value.status === 'canceling') {
+    return `正在终止同步任务，当前已完成 ${nucleiProcessedCount.value} / ${total}。`;
+  }
+  if (nucleiProgress.value.status === 'cancelled') {
+    return `同步任务已终止。成功 ${nucleiProgress.value.pulled} 个，跳过 ${nucleiProgress.value.skipped || 0} 个，失败 ${nucleiProgress.value.failed} 个。`;
+  }
+  if (nucleiProgress.value.status === 'completed_with_errors') {
+    return `同步任务已完成。成功 ${nucleiProgress.value.pulled} 个，跳过 ${nucleiProgress.value.skipped || 0} 个，失败 ${nucleiProgress.value.failed} 个。`;
+  }
+  if (nucleiProgress.value.status === 'completed') {
+    return `同步任务已完成。成功 ${nucleiProgress.value.pulled} 个，跳过 ${nucleiProgress.value.skipped || 0} 个，失败 ${nucleiProgress.value.failed} 个。`;
+  }
+  return '等待执行同步任务';
+});
+
+const stopNucleiProgressPolling = () => {
+  if (nucleiProgressTimer) {
+    window.clearInterval(nucleiProgressTimer);
+    nucleiProgressTimer = null;
+  }
+};
+
+const scheduleNucleiSuccessDismiss = (items: NucleiTemplateUpdateItem[]) => {
+  const queued = new Set(nucleiSuccessDismissQueuedKeys.value);
+  for (const item of items) {
+    if (item.status !== 'success' || queued.has(item.file_path)) continue;
+    queued.add(item.file_path);
+    window.setTimeout(() => {
+      nucleiDismissedSuccessKeys.value = Array.from(new Set([...nucleiDismissedSuccessKeys.value, item.file_path]));
+      nucleiSuccessDismissQueuedKeys.value = nucleiSuccessDismissQueuedKeys.value.filter((key) => key !== item.file_path);
+    }, 900);
+  }
+  nucleiSuccessDismissQueuedKeys.value = Array.from(queued);
+};
+
+const getNucleiItemStatusText = (item: NucleiTemplateUpdateItem) => {
+  const status = String(item?.status || '');
+  switch (status) {
+    case 'running':
+      return '同步中';
+    case 'success':
+      return '已完成';
+    case 'failed':
+      return item?.error ? `失败：${item.error}` : '失败';
+    case 'skipped':
+      return '跳过';
+    case 'cancelled':
+      return '已终止';
+    default:
+      return '待处理';
+  }
+};
+
+const refreshNucleiProgress = async () => {
+  const status = await getNucleiTemplatesUpdateStatus();
+  nucleiProgress.value = status;
+  scheduleNucleiSuccessDismiss(status.items || []);
+  if (status.status !== 'running' && status.status !== 'canceling') {
+    stopNucleiProgressPolling();
+    nucleiUpdating.value = false;
+    nucleiCancelling.value = false;
+    pagination.value.current = 1;
+    await fetchCategoryOptions();
+    await fetchData();
+    await loadDashboardStats();
+    if (status.status === 'completed_with_errors') {
+      message.warning(`Nuclei Template 同步完成，成功 ${status.pulled} 个，跳过 ${status.skipped || 0} 个，失败 ${status.failed} 个`);
+    } else if (status.status === 'completed' && status.new_count > 0) {
+      message.success(`Nuclei Template 同步完成，成功 ${status.pulled} 个，跳过 ${status.skipped || 0} 个，失败 ${status.failed} 个`);
+    } else if (status.status === 'cancelled') {
+      message.warning(`Nuclei Template 同步已终止，成功 ${status.pulled} 个，跳过 ${status.skipped || 0} 个，失败 ${status.failed} 个`);
+    }
+  }
+};
+
+const startNucleiProgressPolling = () => {
+  stopNucleiProgressPolling();
+  nucleiProgressTimer = window.setInterval(() => {
+    void refreshNucleiProgress().catch((error: unknown) => {
+      console.error('Refresh Nuclei template progress failed', error);
+      stopNucleiProgressPolling();
+      nucleiUpdating.value = false;
+      nucleiCancelling.value = false;
+      message.error(getErrorMessage(error, '获取 Nuclei Template 更新进度失败'));
+    });
+  }, 1000);
+};
+
+const handleCloseNucleiProgress = () => {
+  if (nucleiUpdating.value) return;
+  nucleiProgressVisible.value = false;
+};
+
+const handleCancelNucleiUpdate = async () => {
+  if (!nucleiUpdating.value || nucleiCancelling.value) return;
+  nucleiCancelling.value = true;
+  try {
+    const status = await cancelNucleiTemplatesUpdate();
+    nucleiProgress.value = status;
+    message.warning('已提交 Nuclei Template 同步终止请求');
+    startNucleiProgressPolling();
+  } catch (error: unknown) {
+    console.error('Cancel Nuclei template update failed', error);
+    nucleiCancelling.value = false;
+    message.error(getErrorMessage(error, '终止 Nuclei Template 同步失败'));
+  }
+};
+
+const handleUpdateNucleiTemplates = async () => {
+  if (nucleiUpdating.value) return;
+  const normalizedSelection = normalizeNucleiSyncSeverities(nucleiSyncSeverities.value);
+  nucleiSyncSeverities.value = normalizedSelection.length
+    ? normalizedSelection
+    : [...DEFAULT_NUCLEI_SYNC_SEVERITIES];
+  nucleiSeveritySelectorOpen.value = false;
+  nucleiUpdating.value = true;
+  nucleiDismissedSuccessKeys.value = [];
+  nucleiSuccessDismissQueuedKeys.value = [];
+  try {
+    const check = await checkNucleiTemplatesUpdate({ severities: nucleiSyncSeverities.value });
+    const checkedSeverities = normalizeNucleiSyncSeverities(check.severities);
+    if (checkedSeverities.length) {
+      nucleiSyncSeverities.value = checkedSeverities;
+    }
+    if (check.unchanged || check.new_count <= 0) {
+      message.info(`Nuclei Template 已同步至最新版本，当前共 ${check.remote_count} 个模板`);
+      nucleiUpdating.value = false;
+      return;
+    }
+
+    Modal.confirm({
+      title: 'Nuclei Template 同步确认',
+      wrapClassName: 'nuclei-check-modal',
+      content: () => h('div', { class: 'nuclei-check-panel' }, [
+        h('div', { class: 'nuclei-check-intro' }, '检测已完成。请确认本次同步范围后执行增量同步。'),
+        h('div', { class: 'nuclei-check-metrics' }, [
+          h('div', { class: 'nuclei-check-metric nuclei-check-metric--remote' }, [
+            h('span', { class: 'nuclei-check-label' }, '云端模板'),
+            h('strong', { class: 'nuclei-check-value' }, `${check.remote_count}`),
+          ]),
+          h('div', { class: 'nuclei-check-metric nuclei-check-metric--local' }, [
+            h('span', { class: 'nuclei-check-label' }, '本地模板'),
+            h('strong', { class: 'nuclei-check-value' }, `${check.local_count}`),
+          ]),
+          h('div', { class: 'nuclei-check-metric nuclei-check-metric--diff' }, [
+            h('span', { class: 'nuclei-check-label' }, '候选差异'),
+            h('strong', { class: 'nuclei-check-value' }, `${check.new_count}`),
+          ]),
+        ]),
+        h('div', { class: 'nuclei-check-scope nuclei-check-scope--severity' }, [
+          ...(() => {
+            const selectedSeverities = normalizeNucleiSyncSeverities(nucleiSyncSeverities.value);
+            return [
+          h('div', { class: 'nuclei-check-scope-head' }, [
+            h('div', { class: 'nuclei-check-scope-copy' }, [
+              h('span', { class: 'nuclei-check-scope-label' }, '危害等级'),
+              h('div', { class: 'nuclei-check-scope-hint' }, '按需选择本次纳入同步的模板等级。'),
+            ]),
+            h('span', { class: 'nuclei-check-scope-note' }, selectedSeverities.length ? `已选 ${selectedSeverities.length} 项` : '未选择'),
+          ]),
+          h('div', { class: 'nuclei-check-selector' }, [
+            h(
+              'div',
+              {
+                class: ['nuclei-check-selector-trigger', nucleiSeveritySelectorOpen.value && 'is-open'],
+                onClick: () => {
+                  nucleiSeveritySelectorOpen.value = !nucleiSeveritySelectorOpen.value;
+                },
+                role: 'button',
+                tabindex: 0,
+                onKeydown: (event: KeyboardEvent) => {
+                  if (event.key !== 'Enter' && event.key !== ' ') return;
+                  event.preventDefault();
+                  nucleiSeveritySelectorOpen.value = !nucleiSeveritySelectorOpen.value;
+                },
+              },
+              [
+                h(
+                  'div',
+                  { class: 'nuclei-check-selector-tags' },
+                  selectedSeverities.length
+                    ? selectedSeverities.map((value) => h(
+                      'span',
+                      { class: ['nuclei-check-select-tag', `is-${value}`] },
+                      [
+                        h('span', { class: ['nuclei-check-severity-dot', `is-${value}`] }),
+                        h('span', { class: 'nuclei-check-select-tag-label' }, formatNucleiSeverityLabel(value)),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            class: 'nuclei-check-select-tag-close',
+                            onClick: (event: MouseEvent) => {
+                              event.preventDefault();
+                              event.stopPropagation();
+                              toggleNucleiSeveritySelection(value);
+                            },
+                          },
+                          '×',
+                        ),
+                      ],
+                    ))
+                    : [h('span', { class: 'nuclei-check-selector-placeholder' }, '请选择危害等级')],
+                ),
+                h('span', { class: ['nuclei-check-selector-arrow', nucleiSeveritySelectorOpen.value && 'is-open'] }, '⌄'),
+              ],
+            ),
+            nucleiSeveritySelectorOpen.value
+              ? h(
+                'div',
+                { class: 'nuclei-check-selector-dropdown' },
+                NUCLEI_SYNC_SEVERITY_OPTIONS.map((item) => {
+                  const checked = selectedSeverities.includes(item.value);
+                  return h(
+                    'button',
+                    {
+                      type: 'button',
+                      class: ['nuclei-check-option', checked && 'is-selected'],
+                      onClick: () => toggleNucleiSeveritySelection(item.value),
+                    },
+                    [
+                      h('div', { class: 'nuclei-check-option-main' }, [
+                        h('span', { class: ['nuclei-check-severity-dot', `is-${item.value}`] }),
+                        h('span', { class: 'nuclei-check-option-label' }, item.label),
+                      ]),
+                      h(CheckCircleFilled, { class: ['nuclei-check-option-check', checked && 'is-visible'] }),
+                    ],
+                  );
+                }),
+              )
+              : null,
+          ]),
+            ];
+          })(),
+        ]),
+      ]),
+      okText: '执行同步',
+      cancelText: '取消',
+      onOk: async () => {
+        const selected = normalizeNucleiSyncSeverities(nucleiSyncSeverities.value);
+        if (!selected.length) {
+          message.warning('请至少选择一个危害等级');
+          throw new Error('empty nuclei severity selection');
+        }
+        nucleiSyncSeverities.value = selected;
+        try {
+          const job = await startNucleiTemplatesUpdate({ severities: selected });
+          nucleiProgress.value = job;
+          nucleiProgressVisible.value = true;
+          nucleiDismissedSuccessKeys.value = [];
+          nucleiSuccessDismissQueuedKeys.value = [];
+          startNucleiProgressPolling();
+          await refreshNucleiProgress();
+        } catch (error: unknown) {
+          console.error('Start Nuclei template update failed', error);
+          nucleiUpdating.value = false;
+          nucleiCancelling.value = false;
+          message.error(getErrorMessage(error, '启动 Nuclei Template 同步失败'));
+          throw error;
+        }
+      },
+      onCancel: () => {
+        nucleiSeveritySelectorOpen.value = false;
+        nucleiUpdating.value = false;
+        nucleiCancelling.value = false;
+      },
+    });
+  } catch (error: unknown) {
+    console.error('Update Nuclei templates failed', error);
+    message.error(getErrorMessage(error, 'Nuclei Template 同步失败'));
+    nucleiUpdating.value = false;
+    nucleiCancelling.value = false;
+  }
+};
+
 const getSeverityText = (sev: string) => {
-  return sev || '-';
+  const value = (sev || '').trim();
+  if (!value) return '-';
+  return value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
 };
 
 const getSeverityTagColor = (sev?: string) => {
@@ -1843,14 +2567,31 @@ const handleCreateDetailShare = async () => {
       expire_hours: 6,
       frontend_base_url: window.location.origin,
     });
-    await copyText(res.share_url);
-    message.success(`分享链接已复制，有效期至 ${formatDateTime(res.expires_at)}`);
+    try {
+      await copyText(res.share_url);
+      message.success(`分享链接已复制，有效期至 ${formatDateTime(res.expires_at)}`);
+    } catch (copyError) {
+      console.error('Failed to copy POC share url', copyError);
+      Modal.info({
+        title: '分享链接已生成',
+        content: `复制权限受限，请手动复制以下链接：\n${res.share_url}`,
+        width: 720,
+      });
+    }
   } catch (error: unknown) {
     console.error('Failed to create POC share', error);
     message.error(getErrorMessage(error, '生成分享链接失败'));
   } finally {
     detailShareCreating.value = false;
   }
+};
+
+const handleTestDetailPoc = async () => {
+  if (!detailData.value?.id) {
+    message.warning('暂无可测试的POC');
+    return;
+  }
+  detailTestModalVisible.value = true;
 };
 
 const handleDetailEditSave = async () => {
@@ -1868,18 +2609,18 @@ const handleDetailEditSave = async () => {
   const finalSource = detailEditSource.value.trim();
   detailEditSaving.value = true;
   try {
-    await updatePoc(detailData.value.id, finalSource);
+    const updated = await updatePoc(detailData.value.id, finalSource);
+    const updatedPoc = updated as POC;
+    detailData.value = updatedPoc;
+    patchPocListItem(updatedPoc);
     message.success('POC 更新成功');
     detailEditing.value = false;
-    detailLoading.value = true;
-    await loadDetailById(detailData.value.id);
-    await fetchData();
+    void loadDashboardStats();
   } catch (error: unknown) {
     console.error('Failed to update POC detail', error);
     message.error(getErrorMessage(error, '保存失败'));
   } finally {
     detailEditSaving.value = false;
-    detailLoading.value = false;
   }
 };
 
@@ -1908,6 +2649,8 @@ const handleCloseDetailModal = () => {
   detailEditSaving.value = false;
   detailDeleting.value = false;
   detailShareCreating.value = false;
+  detailTesting.value = false;
+  detailTestModalVisible.value = false;
   detailEditSource.value = '';
 };
 
@@ -1917,7 +2660,10 @@ const handleOpenInNewTab = () => {
     return;
   }
   const routeUrl = router.resolve({ name: 'POCDetail', params: { id: detailData.value.id } });
-  window.open(routeUrl.href, '_blank');
+  const nextTab = window.open(routeUrl.href, '_blank', 'noopener,noreferrer');
+  if (!nextTab) {
+    message.warning('浏览器拦截了新页面打开，请允许弹窗后重试');
+  }
 };
 
 const normalizeTagList = (tags: unknown) => {
@@ -2000,6 +2746,19 @@ const normalizeTagStats = (stats: unknown): PocTagStat[] => {
   return [];
 };
 
+const normalizeSourceStats = (stats: unknown): PocSourceStat[] => {
+  if (!Array.isArray(stats)) return [];
+  return stats
+    .map((item: unknown) => {
+      const row = isRecord(item) ? item : {};
+      return {
+        source: String(row.source ?? '').trim(),
+        count: Number(row.count ?? 0),
+      };
+    })
+    .filter((item) => item.source.length > 0 && Number.isFinite(item.count) && item.count >= 0);
+};
+
 const applyTagStats = (stats: unknown) => {
   const normalized = normalizeTagStats(stats)
     .sort((a, b) => b.count - a.count)
@@ -2032,6 +2791,12 @@ const applySeverityStats = (stats: PocSeverityStat[]) => {
     ...item,
     count: map.get(item.value) ?? 0,
   }));
+};
+
+const applySourceStats = (stats: unknown) => {
+  const normalized = normalizeSourceStats(stats)
+    .sort((a, b) => b.count - a.count || a.source.localeCompare(b.source, 'en', { sensitivity: 'base' }));
+  sourceStats.value = normalized;
 };
 
 const renderTagsPieChart = (stats: PocTagStat[]) => {
@@ -2070,13 +2835,20 @@ const updateSourceOptions = (payload: unknown) => {
   const derivedSources = apiSources.length
     ? apiSources
     : buildSourceOptionsFromItems(Array.isArray(block.items) ? block.items : []);
-  if (!derivedSources.length && sourceOptions.value.length) return;
   const merged = new Set(
-    [...derivedSources, sourceFilter.value].filter(
+    [...sourceOptions.value, ...derivedSources, sourceFilter.value].filter(
       (item) => typeof item === 'string' && item.trim().length > 0
     )
   );
-  sourceOptions.value = Array.from(merged);
+  sourceOptions.value = Array.from(merged).sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
+};
+
+const handleSourceToggle = (source: string) => {
+  const key = String(source || '').trim();
+  if (!key) return;
+  sourceFilter.value = sourceFilter.value === key ? '' : key;
+  pagination.value.current = 1;
+  fetchData();
 };
 
 const handleTagToggle = (tag: string) => {
@@ -2113,6 +2885,8 @@ onBeforeUnmount(() => {
     clearTimeout(refreshBtnTimer);
     refreshBtnTimer = null;
   }
+  stopNucleiProgressPolling();
+  stopImportProgressPolling();
 });
 </script>
 
@@ -2154,6 +2928,17 @@ onBeforeUnmount(() => {
           gap: 2px;
         }
 
+        .source-rank {
+          max-height: 188px;
+          overflow: auto;
+          padding-right: 2px;
+        }
+
+        .source-rank .tag-rank-item {
+          align-items: center;
+          min-height: 34px;
+        }
+
         .tag-rank-item {
           width: 100%;
           display: flex;
@@ -2181,6 +2966,16 @@ onBeforeUnmount(() => {
           display: block;
           word-break: break-word;
           overflow-wrap: anywhere;
+        }
+
+        .source-label {
+          display: block;
+          min-width: 0;
+          font-size: 13px;
+          line-height: 1.2;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
         }
 
         .tag-checkbox {
@@ -2843,28 +3638,41 @@ onBeforeUnmount(() => {
     .detail-title-row {
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      align-items: flex-start;
+      flex-wrap: wrap;
       gap: 12px;
     }
 
     .detail-title {
+      flex: 1 1 280px;
+      min-width: 0;
       font-size: 20px;
       font-weight: 600;
       color: $text-color;
+      overflow-wrap: anywhere;
     }
 
     .detail-action-group {
-      display: inline-flex;
+      display: flex;
+      flex: 0 1 auto;
+      flex-wrap: wrap;
+      justify-content: flex-end;
       align-items: center;
       gap: 10px;
+      max-width: 100%;
+
+      :deep(.ant-space-item) {
+        flex: 0 1 auto;
+      }
     }
 
     .detail-action-btn {
-      min-width: 92px;
+      min-width: 0;
       height: 34px;
-      padding-inline: 14px;
+      padding-inline: 12px;
       font-size: 13px;
       line-height: 1;
+      white-space: nowrap;
     }
 
     .detail-tags {
@@ -2884,6 +3692,7 @@ onBeforeUnmount(() => {
     display: grid;
     grid-template-columns: 300px 1fr;
     gap: 20px;
+    align-items: start;
   }
 
   .detail-left {
@@ -2896,6 +3705,8 @@ onBeforeUnmount(() => {
     display: flex;
     flex-direction: column;
     gap: 0;
+    min-width: 0;
+    min-height: 0;
   }
 
   .detail-section-title {
@@ -2941,17 +3752,22 @@ onBeforeUnmount(() => {
   }
 
   .detail-code-editor {
-    height: 520px;
-    max-height: 78vh;
-    border-radius: 0;
+    width: 100%;
+    height: clamp(420px, 64vh, 680px);
+    max-height: 680px;
+    min-height: 0;
+    border-radius: 6px;
     border: 1px solid #1e293b;
-    overflow: hidden;
+    overflow: auto;
 
     :deep(.cm-editor) {
       height: 100%;
+      min-height: 0;
     }
 
     :deep(.cm-scroller) {
+      height: 100%;
+      overflow: auto;
       font-family: 'Consolas', monospace;
       font-size: 12px;
     }
@@ -2967,7 +3783,8 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
   gap: 16px;
-  min-height: 620px;
+  align-items: start;
+  min-height: min(620px, 78vh);
 
   .generator-pane {
     border: 0;
@@ -2985,6 +3802,10 @@ onBeforeUnmount(() => {
     padding: 12px;
     display: flex;
     flex-direction: column;
+    align-self: start;
+    min-height: auto;
+    max-height: min(70vh, 860px);
+    overflow: hidden;
   }
 
   .generator-section-title {
@@ -3078,7 +3899,8 @@ onBeforeUnmount(() => {
 
   .generator-preview-editor {
     flex: 1;
-    min-height: 560px;
+    min-height: clamp(300px, 42vh, 460px);
+    max-height: min(60vh, 560px);
     border-radius: 0;
     overflow: hidden;
 
@@ -3094,6 +3916,593 @@ onBeforeUnmount(() => {
     font-size: 12px;
     color: $text-color-secondary;
   }
+}
+
+.nuclei-update-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.poc-import-modal,
+.poc-import-progress-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.poc-import-card-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.poc-import-card,
+.poc-import-file-card {
+  padding: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.poc-import-card__label {
+  margin-bottom: 10px;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.poc-import-progress-summary {
+  color: #262626;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.poc-import-progress-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  color: #8c8c8c;
+  font-size: 12px;
+}
+
+.poc-import-progress-table {
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fafcff;
+}
+
+.poc-import-progress-head,
+.poc-import-progress-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 112px;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 14px;
+}
+
+.poc-import-progress-head {
+  background: #f0f7ff;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.poc-import-progress-body {
+  max-height: 300px;
+  overflow: auto;
+}
+
+.poc-import-progress-row {
+  border-bottom: 1px solid rgba(226, 232, 240, 0.7);
+  background: #ffffff;
+}
+
+.poc-import-progress-row:last-child {
+  border-bottom: 0;
+}
+
+.poc-import-progress-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #0f172a;
+  font-size: 13px;
+}
+
+.poc-import-progress-state {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+:global(.nuclei-check-modal .ant-modal-confirm-body) {
+  align-items: flex-start;
+}
+
+:global(.nuclei-check-modal .ant-modal-confirm-paragraph) {
+  max-width: 100%;
+}
+
+:global(.nuclei-check-modal .nuclei-check-panel) {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 2px;
+}
+
+:global(.nuclei-check-modal .nuclei-check-intro) {
+  color: #334155;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+:global(.nuclei-check-modal .nuclei-check-metrics) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+:global(.nuclei-check-modal .nuclei-check-metric) {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 6px;
+  background: #f8fafc;
+}
+
+:global(.nuclei-check-modal .nuclei-check-metric--remote) {
+  border-color: rgba(22, 119, 255, 0.34);
+  background: #f0f7ff;
+}
+
+:global(.nuclei-check-modal .nuclei-check-metric--remote .nuclei-check-label),
+:global(.nuclei-check-modal .nuclei-check-metric--remote .nuclei-check-value) {
+  color: #0958d9;
+}
+
+:global(.nuclei-check-modal .nuclei-check-metric--local) {
+  border-color: rgba(82, 196, 26, 0.3);
+  background: #f6ffed;
+}
+
+:global(.nuclei-check-modal .nuclei-check-metric--local .nuclei-check-label),
+:global(.nuclei-check-modal .nuclei-check-metric--local .nuclei-check-value) {
+  color: #237804;
+}
+
+:global(.nuclei-check-modal .nuclei-check-metric--diff) {
+  border-color: rgba(250, 140, 22, 0.32);
+  background: #fff7e6;
+}
+
+:global(.nuclei-check-modal .nuclei-check-metric--diff .nuclei-check-label),
+:global(.nuclei-check-modal .nuclei-check-metric--diff .nuclei-check-value) {
+  color: #ad4e00;
+}
+
+:global(.nuclei-check-modal .nuclei-check-label),
+:global(.nuclei-check-modal .nuclei-check-scope-label) {
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+:global(.nuclei-check-modal .nuclei-check-value) {
+  color: #0f172a;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+:global(.nuclei-check-modal .nuclei-check-scope) {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+:global(.nuclei-check-modal .nuclei-check-scope-value) {
+  color: #334155;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+:global(.nuclei-check-modal .nuclei-check-scope-hint) {
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+:global(.nuclei-check-modal .nuclei-check-scope-head) {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+:global(.nuclei-check-modal .nuclei-check-scope-copy) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+:global(.nuclei-check-modal .nuclei-check-scope-note) {
+  flex: 0 0 auto;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #eaf3ff;
+  color: #1677ff;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+:global(.nuclei-check-modal .nuclei-check-severity-dot) {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex: 0 0 auto;
+  background: #cbd5e1;
+}
+
+:global(.nuclei-check-modal .nuclei-check-severity-dot.is-critical) {
+  background: #ff4d4f;
+}
+
+:global(.nuclei-check-modal .nuclei-check-severity-dot.is-high) {
+  background: #fa8c16;
+}
+
+:global(.nuclei-check-modal .nuclei-check-severity-dot.is-medium) {
+  background: #1677ff;
+}
+
+:global(.nuclei-check-modal .nuclei-check-severity-dot.is-low) {
+  background: #52c41a;
+}
+
+:global(.nuclei-check-modal .nuclei-check-severity-dot.is-info),
+:global(.nuclei-check-modal .nuclei-check-severity-dot.is-unknown) {
+  background: #94a3b8;
+}
+
+:global(.nuclei-check-modal .nuclei-check-selector) {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+:global(.nuclei-check-modal .nuclei-check-selector-trigger) {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 72px;
+  padding: 8px 10px;
+  border: 1px solid #1677ff;
+  border-radius: 6px;
+  background: #ffffff;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+:global(.nuclei-check-modal .nuclei-check-selector-trigger:hover),
+:global(.nuclei-check-modal .nuclei-check-selector-trigger.is-open) {
+  border-color: #1677ff;
+  box-shadow: 0 0 0 3px rgba(22, 119, 255, 0.12);
+}
+
+:global(.nuclei-check-modal .nuclei-check-selector-tags) {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 8px;
+  min-width: 0;
+}
+
+:global(.nuclei-check-modal .nuclei-check-selector-placeholder) {
+  color: #94a3b8;
+  font-size: 13px;
+  line-height: 32px;
+}
+
+:global(.nuclei-check-modal .nuclei-check-selector-arrow) {
+  flex: 0 0 auto;
+  color: #94a3b8;
+  font-size: 18px;
+  line-height: 1;
+  transform: translateY(8px);
+  transition: transform 0.2s ease;
+}
+
+:global(.nuclei-check-modal .nuclei-check-selector-arrow.is-open) {
+  transform: rotate(180deg) translateY(-8px);
+}
+
+:global(.nuclei-check-modal .nuclei-check-selector-dropdown) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border-radius: 6px;
+  background: #ffffff;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.16);
+}
+
+:global(.nuclei-check-modal .nuclei-check-select-tag) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 4px;
+  background: #f3f4f6;
+  color: #1f2937;
+  font-size: 12px;
+  line-height: 1;
+}
+
+:global(.nuclei-check-modal .nuclei-check-select-tag-label) {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:global(.nuclei-check-modal .nuclei-check-select-tag-close) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+:global(.nuclei-check-modal .nuclei-check-select-tag.is-critical) {
+  border-color: rgba(148, 163, 184, 0.24);
+}
+
+:global(.nuclei-check-modal .nuclei-check-select-tag.is-high) {
+  border-color: rgba(148, 163, 184, 0.24);
+}
+
+:global(.nuclei-check-modal .nuclei-check-select-tag.is-medium) {
+  border-color: rgba(148, 163, 184, 0.24);
+}
+
+:global(.nuclei-check-modal .nuclei-check-select-tag.is-low) {
+  border-color: rgba(148, 163, 184, 0.24);
+}
+
+:global(.nuclei-check-modal .nuclei-check-select-tag.is-info),
+:global(.nuclei-check-modal .nuclei-check-select-tag.is-unknown) {
+  border-color: rgba(148, 163, 184, 0.24);
+}
+
+:global(.nuclei-check-modal .nuclei-check-option) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+:global(.nuclei-check-modal .nuclei-check-option:hover),
+:global(.nuclei-check-modal .nuclei-check-option.is-selected) {
+  background: #eaf3ff;
+}
+
+:global(.nuclei-check-modal .nuclei-check-option-main) {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+:global(.nuclei-check-modal .nuclei-check-option-label) {
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+:global(.nuclei-check-modal .nuclei-check-option-check) {
+  color: #1677ff;
+  font-size: 16px;
+  opacity: 0;
+}
+
+:global(.nuclei-check-modal .nuclei-check-option-check.is-visible) {
+  opacity: 1;
+}
+
+.nuclei-update-summary {
+  color: #262626;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.nuclei-update-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  color: #8c8c8c;
+  font-size: 12px;
+}
+
+.nuclei-update-table-wrap {
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fafcff;
+}
+
+.nuclei-update-table-head,
+.nuclei-update-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(190px, 42%);
+  gap: 12px;
+  align-items: center;
+  padding: 10px 14px;
+}
+
+.nuclei-update-table-head {
+  background: #f0f7ff;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.nuclei-update-table-body {
+  max-height: 280px;
+  overflow: auto;
+}
+
+.nuclei-update-row {
+  border-bottom: 1px solid rgba(226, 232, 240, 0.7);
+  transition: opacity 0.25s ease, background-color 0.2s ease;
+  background: #ffffff;
+}
+
+.nuclei-update-row:last-child {
+  border-bottom: 0;
+}
+
+.nuclei-update-row.is-running {
+  background: #f8fbff;
+}
+
+.nuclei-update-row.is-failed {
+  background: #fff7f7;
+}
+
+.nuclei-update-name {
+  min-width: 0;
+  color: #0f172a;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nuclei-update-state {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.nuclei-update-state-text {
+  color: #64748b;
+  font-size: 12px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nuclei-update-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.nuclei-state-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 14px;
+}
+
+.nuclei-state-icon--running {
+  color: #1677ff;
+}
+
+.nuclei-state-icon--success {
+  color: #52c41a;
+}
+
+.nuclei-state-icon--failed {
+  border-radius: 999px;
+  background: #ff4d4f;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.nuclei-state-icon--cancelled,
+.nuclei-state-icon--skipped {
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+:global(.poc-outline-modal .ant-modal-footer .ant-btn-primary),
+:global(.nuclei-check-modal .ant-modal-confirm-btns .ant-btn-primary) {
+  color: #1677ff !important;
+  border-color: #1677ff !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+
+:global(.poc-outline-modal .ant-modal-footer .ant-btn-primary:hover),
+:global(.poc-outline-modal .ant-modal-footer .ant-btn-primary:focus),
+:global(.nuclei-check-modal .ant-modal-confirm-btns .ant-btn-primary:hover),
+:global(.nuclei-check-modal .ant-modal-confirm-btns .ant-btn-primary:focus) {
+  color: #4096ff !important;
+  border-color: #4096ff !important;
+  background: rgba(22, 119, 255, 0.06) !important;
+  background-color: rgba(22, 119, 255, 0.06) !important;
+  background-image: none !important;
+}
+
+:global(.poc-outline-modal .ant-modal-footer .ant-btn-primary:active),
+:global(.nuclei-check-modal .ant-modal-confirm-btns .ant-btn-primary:active) {
+  color: #0958d9 !important;
+  border-color: #0958d9 !important;
+  background: rgba(22, 119, 255, 0.1) !important;
+  background-color: rgba(22, 119, 255, 0.1) !important;
+  background-image: none !important;
 }
 
 :deep(.create-category-cascader-popup) {
@@ -3121,6 +4530,19 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 1200px) {
+  .nuclei-check-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .poc-detail-modal {
+    .detail-header {
+      .detail-action-group {
+        width: 100%;
+        justify-content: flex-start;
+      }
+    }
+  }
+
   .poc-generator-modal {
     grid-template-columns: minmax(0, 1fr);
     min-height: auto;

@@ -136,9 +136,6 @@
 
       <aside class="timeline-sidebar">
         <CyberCard class="timeline-card" title="更新时间轴">
-          <div class="timeline-summary">
-            共展示最近 {{ fingerprintTimelineItems.length }} 条变更
-          </div>
           <div v-if="fingerprintTimelineItems.length" class="timeline-wrap">
             <a-timeline class="fingerprint-timeline">
               <a-timeline-item
@@ -1079,16 +1076,6 @@ onMounted(() => {
 
       :deep(.card-body) {
         padding: 12px 12px 10px;
-      }
-
-      .timeline-summary {
-        margin-bottom: 10px;
-        padding: 6px 8px;
-        border-radius: 4px;
-        border: 1px solid rgba($primary-color, 0.2);
-        background: rgba($primary-color, 0.06);
-        font-size: 12px;
-        color: $text-color-secondary;
       }
 
       .timeline-wrap {

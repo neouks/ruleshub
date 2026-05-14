@@ -18,6 +18,8 @@ func TestNormalizeDictionaryCategory(t *testing.T) {
 		{name: "normal", input: "password", expected: "password"},
 		{name: "trim spaces", input: "  general  ", expected: "general"},
 		{name: "empty", input: "   ", expected: ""},
+		{name: "slash hierarchy kept", input: "web/password", expected: "web/password"},
+		{name: "backslash hierarchy kept", input: `web\password`, expected: `web\password`},
 	}
 
 	for _, tt := range tests {
@@ -83,12 +85,9 @@ func TestNormalizeDictionaryContent(t *testing.T) {
 	}
 }
 
-func TestCreateDictionary_InvalidCategory(t *testing.T) {
-	s := &DictionaryService{}
-
-	_, err := s.CreateDictionary(context.Background(), "test", "   ", "", []string{"a"}, "")
-	if !errors.Is(err, ErrInvalidDictionaryCategory) {
-		t.Fatalf("CreateDictionary() error = %v, want %v", err, ErrInvalidDictionaryCategory)
+func TestNormalizeDictionaryCategory_EmptyFallsBackAtServiceBoundary(t *testing.T) {
+	if got := normalizeDictionaryCategory("   "); got != "" {
+		t.Fatalf("normalizeDictionaryCategory(empty) = %q, want empty", got)
 	}
 }
 

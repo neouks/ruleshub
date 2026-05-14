@@ -332,7 +332,8 @@ func (h *POCHandler) List(c *gin.Context) {
 
 	// Process tags (comma-separated)
 	tags := splitCommaList(req.Tags)
-	severities := splitCommaList(append(c.QueryArray("severity"), req.Severity)...)
+	severityValues := append(collectSeverityQueryValues(c), req.Severity)
+	severities := splitCommaList(severityValues...)
 
 	pocs, total, err := h.service.ListPOCs(c.Request.Context(), page, pageSize, req.Keyword, req.Content, req.Category, severities, tags, req.Source, startDate, endDate, sortField, sortOrder)
 	if err != nil {
@@ -379,6 +380,138 @@ func (h *POCHandler) ListCategories(c *gin.Context) {
 		"items": categories,
 		"total": len(categories),
 	})
+}
+
+// UpdateNucleiTemplates godoc
+// @Summary Update Nuclei Templates
+// @Description Pull latest Nuclei templates from projectdiscovery/nuclei-templates http directory and upsert them into POC storage.
+// @Tags POC
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} response.Response{data=service.NucleiTemplateUpdateResult} "Success"
+// @Failure 500 {object} response.Response "Internal Server Error"
+// @Router /pocs/nuclei-templates/update [post]
+func (h *POCHandler) UpdateNucleiTemplates(c *gin.Context) {
+	var req struct {
+		Severity   string   `json:"severity"`
+		Severities []string `json:"severities"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
+		response.ErrorResponse(c, http.StatusBadRequest, "Invalid request body", err)
+		return
+	}
+
+	severities := splitCommaList(append(req.Severities, req.Severity)...)
+	result, err := h.service.UpdateNucleiTemplates(c.Request.Context(), severities)
+	if err != nil {
+		if errors.Is(err, service.ErrInvalidNucleiTemplateSeverity) {
+			response.ErrorResponse(c, http.StatusBadRequest, "Invalid severity selection", err)
+			return
+		}
+		response.ErrorResponse(c, http.StatusInternalServerError, "Failed to update Nuclei templates", err)
+		return
+	}
+	response.SuccessResponse(c, result)
+}
+
+// CheckNucleiTemplatesUpdate godoc
+// @Summary Check Nuclei Template Update
+// @Description Compare projectdiscovery/nuclei-templates http directory with local POC file paths and return the number of missing files.
+// @Tags POC
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} response.Response{data=service.NucleiTemplateUpdateCheckResult} "Success"
+// @Failure 500 {object} response.Response "Internal Server Error"
+// @Router /pocs/nuclei-templates/check [get]
+func (h *POCHandler) CheckNucleiTemplatesUpdate(c *gin.Context) {
+	severities := splitCommaList(collectSeverityQueryValues(c)...)
+	result, err := h.service.CheckNucleiTemplatesUpdate(c.Request.Context(), severities)
+	if err != nil {
+		if errors.Is(err, service.ErrInvalidNucleiTemplateSeverity) {
+			response.ErrorResponse(c, http.StatusBadRequest, "Invalid severity selection", err)
+			return
+		}
+		response.ErrorResponse(c, http.StatusInternalServerError, "Failed to check Nuclei templates", err)
+		return
+	}
+	response.SuccessResponse(c, result)
+}
+
+// StartNucleiTemplatesUpdate godoc
+// @Summary Start Nuclei Template Update
+// @Description Start a background job to pull missing Nuclei templates from the http directory.
+// @Tags POC
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} response.Response{data=service.NucleiTemplateUpdateJob} "Success"
+// @Failure 409 {object} response.Response "Update Already Running"
+// @Failure 500 {object} response.Response "Internal Server Error"
+// @Router /pocs/nuclei-templates/start [post]
+func (h *POCHandler) StartNucleiTemplatesUpdate(c *gin.Context) {
+	var req struct {
+		Severity   string   `json:"severity"`
+		Severities []string `json:"severities"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
+		response.ErrorResponse(c, http.StatusBadRequest, "Invalid request body", err)
+		return
+	}
+
+	severities := splitCommaList(append(req.Severities, req.Severity)...)
+	result, err := h.service.StartNucleiTemplatesUpdate(c.Request.Context(), severities)
+	if err != nil {
+		if errors.Is(err, service.ErrNucleiTemplateUpdateRunning) {
+			response.ErrorResponse(c, http.StatusConflict, "Nuclei template update is already running", err)
+			return
+		}
+		if errors.Is(err, service.ErrInvalidNucleiTemplateSeverity) {
+			response.ErrorResponse(c, http.StatusBadRequest, "Invalid severity selection", err)
+			return
+		}
+		response.ErrorResponse(c, http.StatusInternalServerError, "Failed to start Nuclei template update", err)
+		return
+	}
+	response.SuccessResponse(c, result)
+}
+
+// GetNucleiTemplatesUpdateStatus godoc
+// @Summary Get Nuclei Template Update Status
+// @Description Return the current or latest Nuclei template update job progress.
+// @Tags POC
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} response.Response{data=service.NucleiTemplateUpdateJob} "Success"
+// @Router /pocs/nuclei-templates/status [get]
+func (h *POCHandler) GetNucleiTemplatesUpdateStatus(c *gin.Context) {
+	result, err := h.service.GetNucleiTemplatesUpdateStatus(c.Request.Context())
+	if err != nil {
+		response.ErrorResponse(c, http.StatusInternalServerError, "Failed to get Nuclei template update status", err)
+		return
+	}
+	response.SuccessResponse(c, result)
+}
+
+// CancelNucleiTemplatesUpdate godoc
+// @Summary Cancel Nuclei Template Update
+// @Description Cancel the running Nuclei template update job.
+// @Tags POC
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} response.Response{data=service.NucleiTemplateUpdateJob} "Success"
+// @Failure 500 {object} response.Response "Internal Server Error"
+// @Router /pocs/nuclei-templates/cancel [post]
+func (h *POCHandler) CancelNucleiTemplatesUpdate(c *gin.Context) {
+	result, err := h.service.CancelNucleiTemplatesUpdate(c.Request.Context())
+	if err != nil {
+		response.ErrorResponse(c, http.StatusInternalServerError, "Failed to cancel Nuclei template update", err)
+		return
+	}
+	response.SuccessResponse(c, result)
 }
 
 // Update godoc
@@ -652,6 +785,19 @@ func splitCommaList(values ...string) []string {
 		}
 	}
 	return out
+}
+
+func collectSeverityQueryValues(c *gin.Context) []string {
+	if c == nil {
+		return nil
+	}
+
+	values := make([]string, 0, 10)
+	values = append(values, c.QueryArray("severity")...)
+	values = append(values, c.QueryArray("severity[]")...)
+	values = append(values, c.QueryArray("severities")...)
+	values = append(values, c.QueryArray("severities[]")...)
+	return values
 }
 
 func firstNonEmpty(values ...string) string {

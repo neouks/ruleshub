@@ -15,6 +15,11 @@ type DictionaryRepository struct {
 	*BaseRepository[*model.Dictionary]
 }
 
+type DictionaryCategoryCount struct {
+	Name  string `bson:"name" json:"name"`
+	Count int64  `bson:"count" json:"count"`
+}
+
 func NewDictionaryRepository(db *MongoDB) *DictionaryRepository {
 	return &DictionaryRepository{
 		BaseRepository: NewBaseRepository[*model.Dictionary](db.DB, "dictionaries"),
@@ -42,6 +47,52 @@ func (r *DictionaryRepository) ListTypes(ctx context.Context) ([]string, error) 
 
 	sort.Strings(types)
 	return types, nil
+}
+
+func (r *DictionaryRepository) CountByCategories(ctx context.Context) ([]DictionaryCategoryCount, error) {
+	pipeline := []bson.M{
+		{"$project": bson.M{
+			"category_name": bson.M{
+				"$cond": []interface{}{
+					bson.M{"$and": []interface{}{
+						bson.M{"$ne": []interface{}{"$category", ""}},
+						bson.M{"$ne": []interface{}{"$category", nil}},
+					}},
+					"$category",
+					"$type",
+				},
+			},
+		}},
+		{"$match": bson.M{"category_name": bson.M{"$nin": []interface{}{"", nil}}}},
+		{"$group": bson.M{"_id": "$category_name", "count": bson.M{"$sum": 1}}},
+		{"$sort": bson.M{"count": -1, "_id": 1}},
+	}
+	cursor, err := r.collection.Aggregate(ctx, pipeline)
+	if err != nil {
+		return nil, err
+	}
+	defer cursor.Close(ctx)
+
+	var raw []struct {
+		ID    string `bson:"_id"`
+		Count int64  `bson:"count"`
+	}
+	if err := cursor.All(ctx, &raw); err != nil {
+		return nil, err
+	}
+
+	results := make([]DictionaryCategoryCount, 0, len(raw))
+	for _, item := range raw {
+		name := strings.TrimSpace(item.ID)
+		if name == "" {
+			continue
+		}
+		results = append(results, DictionaryCategoryCount{
+			Name:  name,
+			Count: item.Count,
+		})
+	}
+	return results, nil
 }
 
 func (r *DictionaryRepository) FindByName(ctx context.Context, name string) (*model.Dictionary, error) {

@@ -34,10 +34,6 @@ func (h *DictionaryHandler) Create(c *gin.Context) {
 	}
 
 	category := firstNonEmptyString(req.Category, req.Type)
-	if category == "" {
-		response.ErrorResponse(c, http.StatusBadRequest, "Dictionary category is required", errors.New("empty dictionary category"))
-		return
-	}
 	content, contentText := normalizeDictionaryContentInput(req.Content, req.ContentText)
 	if len(content) == 0 {
 		response.ErrorResponse(c, http.StatusBadRequest, "Dictionary content is required", errors.New("empty dictionary content"))
@@ -76,10 +72,6 @@ func (h *DictionaryHandler) Update(c *gin.Context) {
 	}
 
 	category := firstNonEmptyString(req.Category, req.Type)
-	if category == "" {
-		response.ErrorResponse(c, http.StatusBadRequest, "Dictionary category is required", errors.New("empty dictionary category"))
-		return
-	}
 	content, contentText := normalizeDictionaryContentInput(req.Content, req.ContentText)
 	if len(content) == 0 {
 		response.ErrorResponse(c, http.StatusBadRequest, "Dictionary content is required", errors.New("empty dictionary content"))
@@ -181,9 +173,15 @@ func (h *DictionaryHandler) ListCategories(c *gin.Context) {
 		response.ErrorResponse(c, http.StatusInternalServerError, "Failed to list dictionary categories", err)
 		return
 	}
+	stats, err := h.service.ListDictionaryCategoryStats(c.Request.Context(), keyword)
+	if err != nil {
+		response.ErrorResponse(c, http.StatusInternalServerError, "Failed to list dictionary category stats", err)
+		return
+	}
 
 	response.SuccessResponse(c, gin.H{
 		"items": categories,
+		"stats": stats,
 		"total": len(categories),
 	})
 }

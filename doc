@@ -1,0 +1,143 @@
+# RulesHub 技术栈
+
+## 核心技术
+
+- **编程语言**：Go 1.25.3
+- **Web 框架**：Gin (v1.11.0)
+- **数据库**：MongoDB (go.mongodb.org/mongo-driver v1.17.6)
+- **缓存/队列**：Redis (github.com/redis/go-redis/v9 v9.17.2)
+- **前端**：Vue.js（嵌入在 `ruleshub-frontend/` 目录中）
+- **配置管理**：YAML (gopkg.in/yaml.v3 v3.0.1)
+- **身份认证**：JWT (github.com/golang-jwt/jwt/v5 v5.2.0)
+
+## 构建系统
+
+### Makefile 命令
+
+```bash
+# 构建前端和后端（嵌入 UI）
+make build
+
+# 仅构建 Go 后端（假设前端已构建）
+make build-backend
+
+# 构建最小化二进制文件（剥离符号）
+make build-min
+
+# 跨平台编译所有平台（darwin/linux/windows, amd64/arm64）
+make build-all
+
+# 跨平台编译最小化二进制文件
+make build-all-min
+
+# 清理构建产物
+make clean
+```
+
+### Go 命令
+
+```bash
+# 安装依赖
+go mod tidy
+
+# 运行应用
+go run cmd/server/main.go
+
+# 使用初始化标志运行
+go run cmd/server/main.go --init
+go run cmd/server/main.go --pp /path/to/pocs --fp /path/to/fingerprints --dp /path/to/dictionaries
+
+# 运行测试
+go test ./...
+```
+
+## 开发依赖
+
+### 关键库
+- **API 文档**：Swagger (github.com/swaggo/swag, github.com/swaggo/gin-swagger)
+- **验证**：github.com/go-playground/validator/v10
+- **日志**：标准库 slog 配合 `pkg/logger/` 中的自定义日志器
+- **测试**：标准 Go 测试框架
+
+### 前端构建
+- 位于 `ruleshub-frontend/` 目录（独立项目）
+- 在 `make frontend-build` 期间使用 `npm run build` 构建
+- 输出嵌入到 `internal/web/dist/` 供 Go 嵌入
+
+## 项目结构约定
+
+### Go 代码组织
+- **`cmd/server/`**：应用程序入口点
+- **`internal/`**：私有应用代码（不可从外部导入）
+  - `api/`：HTTP 处理器、中间件、路由
+  - `config/`：配置加载
+  - `engine/`：POC 和指纹运行器
+  - `model/`：数据结构
+  - `repository/`：数据访问层
+  - `service/`：业务逻辑
+  - `initializer/`：数据库初始化
+  - `web/`：嵌入式前端资源
+- **`pkg/`**：公共可复用包
+- **`config/`**：配置文件（YAML）
+
+### 命名约定
+- **文件**：测试文件使用 snake_case（`_test.go`）
+- **包**：使用单数名词（`handler`、`service`、`repository`）
+- **接口**：适当时使用 `-er` 后缀（`Runner`、`Handler`）
+- **变量**：使用 camelCase
+
+## 数据库模式
+
+### MongoDB 集合
+- `pocs`：漏洞验证安全测试
+- `poc_categories`：POC 分类
+- `poc_shares`：共享的 POC 配置
+- `fingerprints`：系统/应用程序指纹
+- `dictionaries`：字典和词典
+- `dictionary_categories`：字典分类
+- `tasks`：后台任务管理
+
+### 索引策略
+- 所有仓储实现 `EnsureIndexes()` 方法
+- 在常用查询字段上创建索引（name、severity、tags、created_at）
+- 为组合搜索创建复合索引
+
+## 配置
+
+### 环境配置
+- 主配置：`config/config.yaml`
+- 支持 MongoDB 认证
+- Redis 配置用于任务队列
+- JWT 密钥用于身份认证
+
+### 运行时标志
+- `--init`：使用默认资源初始化数据库
+- `--pp`：自定义 POC 目录路径
+- `--fp`：自定义指纹目录路径
+- `--dp`：自定义字典目录路径
+- `--source`：导入数据的来源标识
+
+## 测试策略
+
+### 单元测试
+- 测试文件与源文件并列（`*_test.go`）
+- 使用表驱动测试进行处理器验证
+- 使用基于接口的设计模拟依赖
+
+### 集成测试
+- 使用实际 HTTP 请求测试 API 端点
+- 使用测试数据库实例
+- 执行后清理测试数据
+
+## 部署
+
+### Docker 支持
+- `docker-compose.yml` 用于本地开发
+- 通过 `make build-all` 进行多平台二进制分发
+- 嵌入式前端实现单二进制部署
+
+### 生产环境注意事项
+- 在生产环境中更改默认 JWT 密钥
+- 对敏感配置使用环境变量
+- 启用正确的 MongoDB 认证
+- 如需要配置 Redis 持久化

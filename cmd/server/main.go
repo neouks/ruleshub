@@ -14,6 +14,8 @@ import (
 	"ruleshub/internal/engine"
 	"ruleshub/internal/initializer"
 	"ruleshub/internal/repository"
+	scanapp "ruleshub/internal/scan/application"
+	scaninfra "ruleshub/internal/scan/infrastructure"
 	"ruleshub/internal/service"
 	"ruleshub/pkg/logger"
 )
@@ -77,6 +79,8 @@ func main() {
 	dictRepo := repository.NewDictionaryRepository(db)
 	dictCategoryRepo := repository.NewDictionaryCategoryRepository(db)
 	taskRepo := repository.NewTaskRepository(db)
+	scanTaskRepo := scaninfra.NewTaskRepository(db)
+	scanToolRepo := scaninfra.NewToolRepository(db)
 
 	// Ensure indexes (explicit; avoid hidden goroutine side effects)
 	idxCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -98,6 +102,12 @@ func main() {
 	}
 	if err := taskRepo.EnsureIndexes(idxCtx); err != nil {
 		slog.Error("Failed to ensure Task indexes", slog.String("error", err.Error()))
+	}
+	if err := scanTaskRepo.EnsureIndexes(idxCtx); err != nil {
+		slog.Error("Failed to ensure Scan task indexes", slog.String("error", err.Error()))
+	}
+	if err := scanToolRepo.EnsureIndexes(idxCtx); err != nil {
+		slog.Error("Failed to ensure Scan tool indexes", slog.String("error", err.Error()))
 	}
 
 	// Dependencies
@@ -125,6 +135,21 @@ func main() {
 		}
 	}()
 	taskHandler := handler.NewTaskHandler(taskService)
+
+	scanExecutor := scanapp.NewRegistryExecutor(pocService, fingerprintService, dictService, nil)
+	scanService := scanapp.NewService(scanTaskRepo, scanToolRepo, scanExecutor, nil)
+	if err := scanService.EnsureDefaultTools(idxCtx); err != nil {
+		slog.Error("Failed to ensure default scan tools", slog.String("error", err.Error()))
+	}
+	scanService.Start()
+	defer func() {
+		stopCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := scanService.Stop(stopCtx); err != nil {
+			slog.Warn("Failed to stop scan service cleanly", slog.String("error", err.Error()))
+		}
+	}()
+	scanHandler := handler.NewScanHandler(scanService)
 
 	authService := service.NewAuthService(cfg.Auth)
 	authHandler := handler.NewAuthHandler(authService)
@@ -165,7 +190,7 @@ func main() {
 	}
 
 	// Setup Router
-	r := api.SetupRouter(cfg.Auth, pocHandler, fingerprintHandler, dictHandler, dashboardHandler, taskHandler, authHandler, importHandler)
+	r := api.SetupRouter(cfg.Auth, pocHandler, fingerprintHandler, dictHandler, dashboardHandler, taskHandler, scanHandler, authHandler, importHandler)
 
 	// Start Server
 	addr := fmt.Sprintf(":%d", cfg.Server.Port)

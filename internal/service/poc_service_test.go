@@ -156,6 +156,91 @@ func TestMergePOCCategories(t *testing.T) {
 	}
 }
 
+func TestDiffMissingFilePaths(t *testing.T) {
+	remote := []string{
+		"http/cves/2026/a.yaml",
+		"http/cves/2026/b.yaml",
+		"http/cves/2026/a.yaml",
+		`http\cves\2026\c.yaml`,
+	}
+	local := []string{
+		"http/cves/2026/a.yaml",
+	}
+
+	got := diffMissingFilePaths(remote, local)
+	want := []string{
+		"http/cves/2026/b.yaml",
+		"http/cves/2026/c.yaml",
+	}
+	if len(got) != len(want) {
+		t.Fatalf("diffMissingFilePaths() len = %d, want %d, got=%v", len(got), len(want), got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("diffMissingFilePaths()[%d] = %q, want %q", i, got[i], want[i])
+		}
+	}
+}
+
+func TestNormalizeNucleiTemplateSeverities(t *testing.T) {
+	got, err := normalizeNucleiTemplateSeverities(nil)
+	if err != nil {
+		t.Fatalf("normalizeNucleiTemplateSeverities(nil) error = %v", err)
+	}
+	want := []string{"critical", "high", "medium", "low"}
+	if len(got) != len(want) {
+		t.Fatalf("normalizeNucleiTemplateSeverities(nil) len = %d, want %d", len(got), len(want))
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("normalizeNucleiTemplateSeverities(nil)[%d] = %q, want %q", i, got[i], want[i])
+		}
+	}
+
+	got, err = normalizeNucleiTemplateSeverities([]string{"high", "info", "HIGH", " unknown "})
+	if err != nil {
+		t.Fatalf("normalizeNucleiTemplateSeverities(valid) error = %v", err)
+	}
+	want = []string{"high", "info", "unknown"}
+	if len(got) != len(want) {
+		t.Fatalf("normalizeNucleiTemplateSeverities(valid) len = %d, want %d", len(got), len(want))
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("normalizeNucleiTemplateSeverities(valid)[%d] = %q, want %q", i, got[i], want[i])
+		}
+	}
+
+	if _, err := normalizeNucleiTemplateSeverities([]string{"", "foo", "  "}); !errors.Is(err, ErrInvalidNucleiTemplateSeverity) {
+		t.Fatalf("normalizeNucleiTemplateSeverities(invalid) error = %v, want %v", err, ErrInvalidNucleiTemplateSeverity)
+	}
+}
+
+func TestIsAllowedNucleiTemplateSeverity(t *testing.T) {
+	allowed := buildNucleiTemplateSeveritySet([]string{"critical", "info"})
+	tests := []struct {
+		severity string
+		want     bool
+	}{
+		{severity: "critical", want: true},
+		{severity: "info", want: true},
+		{severity: "High", want: false},
+		{severity: " medium ", want: false},
+		{severity: "LOW", want: false},
+		{severity: "unknown", want: false},
+		{severity: "", want: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.severity, func(t *testing.T) {
+			got := isAllowedNucleiTemplateSeverity(tt.severity, allowed)
+			if got != tt.want {
+				t.Fatalf("isAllowedNucleiTemplateSeverity(%q) = %v, want %v", tt.severity, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestListPOCs_InvalidCategory(t *testing.T) {
 	s := &POCService{}
 

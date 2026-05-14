@@ -3,11 +3,16 @@ package engine
 import "ruleshub/internal/model"
 
 type POCScanResult struct {
-	HTTPRequest   string   `json:"http_request"`
-	HTTPResponse  string   `json:"http_response"`
-	Matchers      []string `json:"matchers"`
-	Matched       bool     `json:"matched"`
-	ConsoleOutput string   `json:"console_output"`
+	HTTPRequest   string                   `json:"http_request"`
+	HTTPResponse  string                   `json:"http_response"`
+	Matchers      []string                 `json:"matchers"`
+	Matched       bool                     `json:"matched"`
+	MatchedAt     string                   `json:"matched_at,omitempty"`
+	MatcherStatus *bool                    `json:"matcher_status,omitempty"`
+	Timestamp     string                   `json:"timestamp,omitempty"`
+	Duration      string                   `json:"duration,omitempty"`
+	ConsoleOutput string                   `json:"console_output"`
+	RawJSON       []map[string]interface{} `json:"raw_json,omitempty"`
 }
 
 // POCTemplate defines the structure for POC validation

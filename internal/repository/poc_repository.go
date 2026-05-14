@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"regexp"
 	"sort"
 	"strings"
@@ -158,6 +159,24 @@ func (r *POCRepository) CountSeverity(ctx context.Context) ([]AggregationResult,
 	return results, nil
 }
 
+func (r *POCRepository) CountSources(ctx context.Context) ([]AggregationResult, error) {
+	pipeline := []bson.M{
+		{"$match": bson.M{"source": bson.M{"$type": "string", "$ne": ""}}},
+		{"$group": bson.M{"_id": "$source", "count": bson.M{"$sum": 1}}},
+		{"$sort": bson.M{"count": -1}},
+	}
+	cursor, err := r.collection.Aggregate(ctx, pipeline)
+	if err != nil {
+		return nil, err
+	}
+	defer cursor.Close(ctx)
+	var results []AggregationResult
+	if err := cursor.All(ctx, &results); err != nil {
+		return nil, err
+	}
+	return results, nil
+}
+
 func (r *POCRepository) ListSources(ctx context.Context) ([]string, error) {
 	values, err := r.collection.Distinct(ctx, "source", bson.M{})
 	if err != nil {
@@ -241,6 +260,141 @@ func (r *POCRepository) CountByCategoryPrefix(ctx context.Context, category stri
 		},
 	}
 	return r.Count(ctx, filter)
+}
+
+func (r *POCRepository) CountBySourceAndFilePathPrefix(ctx context.Context, source string, prefix string) (int64, error) {
+	filter := bson.M{
+		"source": source,
+		"file_path": bson.M{
+			"$regex": "^" + regexp.QuoteMeta(prefix),
+		},
+	}
+	return r.Count(ctx, filter)
+}
+
+func (r *POCRepository) ListFilePathsBySourceAndFilePathPrefix(ctx context.Context, source string, prefix string) ([]string, error) {
+	values, err := r.collection.Distinct(ctx, "file_path", bson.M{
+		"source": source,
+		"file_path": bson.M{
+			"$regex": "^" + regexp.QuoteMeta(prefix),
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	filePaths := make([]string, 0, len(values))
+	for _, value := range values {
+		filePath, ok := value.(string)
+		if !ok {
+			continue
+		}
+		filePath = strings.TrimSpace(filePath)
+		if filePath == "" {
+			continue
+		}
+		filePaths = append(filePaths, filePath)
+	}
+
+	sort.Strings(filePaths)
+	return filePaths, nil
+}
+
+func (r *POCRepository) UpsertByTemplateIDOrFilePath(ctx context.Context, poc *model.POC) (bool, error) {
+	now := time.Now()
+	update := bson.M{
+		"$set": bson.M{
+			"template_id": poc.TemplateID,
+			"info":        poc.Info,
+			"raw_content": poc.RawContent,
+			"source":      poc.Source,
+			"file_path":   poc.FilePath,
+			"updated_at":  now,
+		},
+		"$setOnInsert": bson.M{
+			"created_at": now,
+		},
+	}
+
+	updateExisting := func(id primitive.ObjectID) error {
+		_, err := r.collection.UpdateOne(ctx, bson.M{"_id": id}, update)
+		if err != nil {
+			return err
+		}
+		return r.deleteDuplicateFilePathDocs(ctx, poc.FilePath, id)
+	}
+
+	doc, err := r.findPOCIdentity(ctx, bson.M{"template_id": poc.TemplateID})
+	if err == nil {
+		return false, updateExisting(doc.ID)
+	}
+	if err != nil && !errors.Is(err, mongo.ErrNoDocuments) {
+		return false, err
+	}
+
+	if strings.TrimSpace(poc.FilePath) != "" {
+		doc, err = r.findPOCIdentity(ctx, bson.M{"file_path": poc.FilePath})
+		if err == nil {
+			if err := updateExisting(doc.ID); err != nil {
+				if mongo.IsDuplicateKeyError(err) {
+					doc, findErr := r.findPOCIdentity(ctx, bson.M{"template_id": poc.TemplateID})
+					if findErr != nil {
+						return false, err
+					}
+					return false, updateExisting(doc.ID)
+				}
+				return false, err
+			}
+			return false, nil
+		}
+		if err != nil && !errors.Is(err, mongo.ErrNoDocuments) {
+			return false, err
+		}
+	}
+
+	poc.CreatedAt = now
+	poc.UpdatedAt = now
+	res, err := r.collection.InsertOne(ctx, poc)
+	if err != nil {
+		if mongo.IsDuplicateKeyError(err) {
+			doc, findErr := r.findPOCIdentity(ctx, bson.M{"template_id": poc.TemplateID})
+			if findErr != nil {
+				return false, err
+			}
+			return false, updateExisting(doc.ID)
+		}
+		return false, err
+	}
+	if oid, ok := res.InsertedID.(primitive.ObjectID); ok {
+		poc.ID = oid
+	}
+	return true, nil
+}
+
+type pocIdentityDoc struct {
+	ID primitive.ObjectID `bson:"_id"`
+}
+
+func (r *POCRepository) findPOCIdentity(ctx context.Context, filter bson.M) (*pocIdentityDoc, error) {
+	var doc pocIdentityDoc
+	err := r.collection.FindOne(ctx, filter, options.FindOne().SetProjection(bson.M{"_id": 1})).Decode(&doc)
+	if err != nil {
+		return nil, err
+	}
+	return &doc, nil
+}
+
+func (r *POCRepository) deleteDuplicateFilePathDocs(ctx context.Context, filePath string, keepID primitive.ObjectID) error {
+	filePath = strings.TrimSpace(filePath)
+	if filePath == "" || keepID.IsZero() {
+		return nil
+	}
+
+	_, err := r.collection.DeleteMany(ctx, bson.M{
+		"file_path": filePath,
+		"_id":       bson.M{"$ne": keepID},
+	})
+	return err
 }
 
 func (r *POCRepository) RenameCategoryPrefix(ctx context.Context, oldCategory, newCategory string) (int64, error) {

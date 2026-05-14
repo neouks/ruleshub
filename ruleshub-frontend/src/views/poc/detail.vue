@@ -100,18 +100,21 @@
       <p>未找到该POC信息</p>
       <a-button @click="handleBackToList">{{ isShareMode ? '返回登录' : '返回列表' }}</a-button>
     </div>
+
+    <PocTestModal v-model:open="testModalVisible" :poc="poc" />
   </PageContainer>
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { message, Modal } from 'ant-design-vue';
+import { message } from 'ant-design-vue';
 import { ArrowLeftOutlined, RadarChartOutlined as RadarOutlined, InboxOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons-vue';
 import PageContainer from '@/components/PageContainer.vue';
 import CyberCard from '@/components/CyberCard.vue';
 import CodeViewer from '@/components/CodeViewer.vue';
-import { getPocDetail, getSharedPocDetail, updatePoc, deletePoc, testPoc } from '@/api/poc';
+import PocTestModal from './PocTestModal.vue';
+import { getPocDetail, getSharedPocDetail, updatePoc, deletePoc } from '@/api/poc';
 import { getErrorMessage } from '@/utils/error';
 import { createEditableFieldsFromPoc, createEmptyPocEditableFields, extractEditableFieldsFromSource, type PocEditableFields } from '@/utils/pocInlineEdit';
 import { formatDateTime } from '@/utils/date';
@@ -128,6 +131,7 @@ const deleting = ref(false);
 const editSource = ref('');
 const editFields = reactive<PocEditableFields>(createEmptyPocEditableFields());
 const sharedExpiresAt = ref('');
+const testModalVisible = ref(false);
 
 const shareToken = computed(() => {
   const value = route.query.share_token;
@@ -213,23 +217,7 @@ const handleTest = async () => {
     message.warning('当前 POC 不可测试');
     return;
   }
-  const target = window.prompt('请输入测试目标 URL/IP');
-  if (!target || !target.trim()) return;
-
-  try {
-    const res = await testPoc(poc.value.id, target.trim());
-    const resultText = typeof res?.result === 'string'
-      ? res.result
-      : JSON.stringify(res ?? {}, null, 2);
-    Modal.info({
-      title: '测试结果',
-      content: resultText || '无返回结果',
-      width: 760,
-    });
-  } catch (error: unknown) {
-    console.error('Failed to test POC', error);
-    message.error(getErrorMessage(error, '测试失败'));
-  }
+  testModalVisible.value = true;
 };
 
 const handleBackToList = () => {
@@ -280,10 +268,10 @@ const handleSaveEdit = async () => {
   const finalSource = editSource.value.trim();
   saving.value = true;
   try {
-    await updatePoc(poc.value.id, finalSource);
+    const updated = await updatePoc(poc.value.id, finalSource);
+    poc.value = updated as POC;
     message.success('POC 更新成功');
     editMode.value = false;
-    await fetchDetail();
   } catch (error: unknown) {
     console.error('Failed to update POC', error);
     message.error(getErrorMessage(error, '更新失败'));
@@ -415,23 +403,36 @@ onMounted(() => {
     }
 
     .right-col {
-      overflow: hidden;
+      overflow: visible;
+      min-width: 0;
+
       .code-card {
-        height: min(62vh, 640px);
+        width: 100%;
         display: flex;
         flex-direction: column;
-        min-height: 420px;
+        height: clamp(420px, 64vh, 680px);
+        max-height: 680px;
         box-shadow: none;
         border-color: rgba(148, 163, 184, 0.18);
+        overflow: hidden;
       }
 
       .detail-code-editor {
-        flex: 1;
-        overflow: hidden;
-        border-radius: 0;
+        width: 100%;
+        height: 100%;
+        min-height: 0;
+        overflow: auto;
+        border: 1px solid #1e293b;
+        border-radius: 6px;
 
         :deep(.cm-editor) {
           height: 100%;
+          min-height: 0;
+        }
+
+        :deep(.cm-scroller) {
+          height: 100%;
+          overflow: auto;
         }
       }
     }
@@ -496,7 +497,7 @@ onMounted(() => {
 
       .right-col {
         .code-card {
-          height: 520px;
+          max-height: 520px;
         }
       }
     }
@@ -511,8 +512,7 @@ onMounted(() => {
     .content-grid {
       .right-col {
         .code-card {
-          height: 440px;
-          min-height: 360px;
+          max-height: 440px;
         }
       }
     }

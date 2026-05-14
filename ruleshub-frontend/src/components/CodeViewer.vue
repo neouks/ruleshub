@@ -92,8 +92,26 @@ const themeExtension = EditorView.theme(
       outline: 'none',
     },
     '.cm-scroller': {
+      height: '100%',
+      overflow: 'auto',
       fontFamily: 'Monaco, Menlo, Consolas, monospace',
       lineHeight: '1.6',
+      scrollbarColor: '#334155 #0f172a',
+    },
+    '.cm-scroller::-webkit-scrollbar': {
+      width: '10px',
+      height: '10px',
+    },
+    '.cm-scroller::-webkit-scrollbar-track': {
+      backgroundColor: '#0f172a',
+    },
+    '.cm-scroller::-webkit-scrollbar-thumb': {
+      backgroundColor: '#334155',
+      border: '2px solid #0f172a',
+      borderRadius: '999px',
+    },
+    '.cm-scroller::-webkit-scrollbar-thumb:hover': {
+      backgroundColor: '#475569',
     },
     '.cm-content': {
       minHeight: '100%',
@@ -330,8 +348,19 @@ onBeforeUnmount(() => {
 .code-viewer {
   width: 100%;
   height: 100%;
-  overflow: hidden;
+  min-height: 0;
+  overflow: auto;
   cursor: default;
+}
+
+.code-viewer :deep(.cm-editor) {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.code-viewer :deep(.cm-scroller) {
+  min-height: 0;
 }
 
 .code-viewer--editable {
